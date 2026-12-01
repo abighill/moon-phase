@@ -76,6 +76,7 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
 .chip .dt{display:block;font-style:italic;font-size:13px;color:var(--dim);margin-top:2px}
 .chip[aria-pressed=true]{background:rgba(239,233,218,.1);border-color:rgba(239,233,218,.5)}
 .origin{font-style:italic;font-size:14px;line-height:1.5;color:var(--dim);margin:0}
+.credits{margin-top:12px}.credits a{color:inherit;text-underline-offset:3px}
 @media(prefers-reduced-motion:reduce){.sheet,.veil{transition:none}}
 .i{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.17em;flex:none}
 .skybtn{position:absolute;left:50%;transform:translateX(-50%);bottom:max(8px,1.2svh);display:flex;flex-direction:column;align-items:center;min-width:88px;min-height:56px;padding:4px 10px;border-radius:12px}
@@ -180,6 +181,7 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
   <div id="es-warn"></div>
   <div class="evs" id="es-list"></div>
   <p class="origin" id="es-foot"></p>
+  <p class="origin credits">Place names <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>.</p>
 </section>
 
 <script>
@@ -189,8 +191,12 @@ const ICONS = {"moon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 
 const ic = n => (ICONS[n] || '').replace('<svg', '<svg class="i" aria-hidden="true" focusable="false"');
 for (const el of document.querySelectorAll('[data-ic]')) el.outerHTML = ic(el.dataset.ic);
 
-/* Location: fixed for this draft (artifact pages can't request it) */
-const LAT = 51.4565, LNG = -0.0115, PLACE = 'Lewisham';
+/* Location: the phone's, when allowed. Until it arrives (or if refused) the last known location is used, then Greenwich
+   (the Royal Observatory, home of GMT). Artifact pages can't ask for location, so there it stays on Greenwich. */
+let LAT = 51.4769, LNG = -0.0005, PLACE = 'Greenwich';
+const LOC_KEY = 'moonphase.location';
+const PLACE_NAMES = true; /* false switches off place-name lookups (OpenStreetMap Nominatim); the app then just says "Here" */
+try { const s = JSON.parse(localStorage.getItem(LOC_KEY)); if (s && isFinite(s.lat) && isFinite(s.lng)) { LAT = s.lat; LNG = s.lng; PLACE = s.place || 'Here'; } } catch (err) {}
 /* Sample cloud cover for today. Live version: Open-Meteo hourly cloud_cover */
 const SAMPLE_CLOUD = 72;
 
@@ -797,8 +803,8 @@ function planetItems() {
 }
 const PANELS = {
   eclipses: { title: 'Eclipses', intro: 'Eclipses that can be seen, at least in part, from the UK. A lunar eclipse happens at full moon when the moon passes through Earth\'s shadow. A solar eclipse happens at new moon when the moon passes in front of the sun.', warn: 'Never look directly at the sun during a solar eclipse, even when most of it is covered. Use proper eclipse glasses or a pinhole viewer.', list: eclipseItems, foot: 'Eclipse dates from timeanddate.com. Peak times are worked out here from the full or new moon, so treat them as approximate.' },
-  meteors: { title: 'Meteor showers', intro: 'Meteors are specks of comet or asteroid dust burning up in the atmosphere. The moon matters most: a bright moon hides all but the brightest. Rates are for a perfectly dark sky; from Lewisham expect far fewer.', list: meteorItems, foot: 'Peak dates and rates from the Royal Observatory Greenwich. Peaks can shift by a day from year to year.' },
-  planets: { title: 'Moon and planets', intro: 'The moon passes each planet about once a month. These are the close pairings in the next 12 months that you can see from Lewisham, at their best moment in a dark sky.', list: planetItems, foot: 'Planet positions are worked out here from NASA JPL\'s approximate orbital elements, accurate to a fraction of a degree. Mercury is left out because it\'s rarely easy to see.' }
+  meteors: { title: 'Meteor showers', intro: 'Meteors are specks of comet or asteroid dust burning up in the atmosphere. The moon matters most: a bright moon hides all but the brightest. Rates are for a perfectly dark sky; from a town or city expect far fewer.', list: meteorItems, foot: 'Peak dates and rates from the Royal Observatory Greenwich. Peaks can shift by a day from year to year.' },
+  planets: { title: 'Moon and planets', intro: 'The moon passes each planet about once a month. These are the close pairings in the next 12 months that you can see from where you are, at their best moment in a dark sky.', list: planetItems, foot: 'Planet positions are worked out here from NASA JPL\'s approximate orbital elements, accurate to a fraction of a degree. Mercury is left out because it\'s rarely easy to see.' }
 };
 PANELS.satellites = { title: 'Satellites', intro: 'The International Space Station, the Chinese space station Tiangong and other bright satellites are easy to see with the naked eye: a steady point of light gliding across the sky for a few minutes, usually just after dusk or before dawn.', list: () => '<p class="intro">Their passes will appear here once the app is hosted online. Satellite orbits change from day to day, so the app needs to fetch fresh orbit data from CelesTrak, which this preview page can\'t do.</p>', foot: 'Orbit data: CelesTrak (free). Pass predictions: satellite.js.' };
 const esTabs = document.getElementById('es-tabs');
@@ -874,6 +880,34 @@ addEventListener('keydown', ev => {
   if (ev.key === 'ArrowLeft') animateTo(Math.round(offset) - 1);
   if (ev.key === 'ArrowRight') animateTo(Math.round(offset) + 1);
 });
+
+/* Use the phone's location when it arrives. Keep a saved place name if still within 1 km of it; otherwise say "Here" and look the name up once. */
+const kmBetween = (a, b, c, d) => 6371 * acos(Math.min(1, sin(a * rad) * sin(c * rad) + cos(a * rad) * cos(c * rad) * cos((d - b) * rad)));
+function saveLocation(named) { try { localStorage.setItem(LOC_KEY, JSON.stringify({ lat: LAT, lng: LNG, place: PLACE, named })); } catch (err) {} }
+function useLocation(lat, lng) {
+  let saved = null; try { saved = JSON.parse(localStorage.getItem(LOC_KEY)); } catch (err) {}
+  const keepName = !!(saved && saved.named && saved.place && kmBetween(lat, lng, saved.lat, saved.lng) < 1);
+  LAT = lat; LNG = lng; PLACE = keepName ? saved.place : 'Here';
+  tiltCache.clear(); timesFor = null; bestCache = { key: '', v: null };
+  saveLocation(keepName);
+  render();
+  setTimeout(() => { PAIRINGS = planetPairings(new Date(), 365); render(); }, 50);
+  if (!keepName && PLACE_NAMES) lookUpPlace(lat, lng);
+}
+/* One reverse lookup, coordinates rounded to about 100 m. Policy: operations.osmfoundation.org/policies/nominatim */
+async function lookUpPlace(lat, lng) {
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=en-GB&lat=${lat.toFixed(3)}&lon=${lng.toFixed(3)}`);
+    if (!r.ok) return;
+    const a = (await r.json()).address || {};
+    const name = a.suburb || a.neighbourhood || a.quarter || a.village || a.town || a.hamlet || a.city_district || a.city;
+    if (!name || LAT !== lat || LNG !== lng) return;
+    PLACE = name; saveLocation(true); render();
+  } catch (err) {}
+}
+if ('geolocation' in navigator) navigator.geolocation.getCurrentPosition(
+  p => useLocation(p.coords.latitude, p.coords.longitude), () => {},
+  { enableHighAccuracy: false, timeout: 15000, maximumAge: 30 * 60000 });
 
 const ro = new ResizeObserver(drawHorizon); ro.observe(hz);
 setInterval(() => { if (!dragging) render(); }, 60000);
