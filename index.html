@@ -807,7 +807,90 @@ const PANELS = {
   meteors: { title: 'Meteor showers', intro: 'Meteors are specks of comet or asteroid dust burning up in the atmosphere. The moon matters most: a bright moon hides all but the brightest. Rates are for a perfectly dark sky; from a town or city expect far fewer.', list: meteorItems, foot: 'Peak dates and rates from the Royal Observatory Greenwich. Peaks can shift by a day from year to year.' },
   planets: { title: 'Moon and planets', intro: 'The moon passes each planet about once a month. These are the close pairings in the next 12 months that you can see from where you are, at their best moment in a dark sky.', list: planetItems, foot: 'Planet positions are worked out here from NASA JPL\'s approximate orbital elements, accurate to a fraction of a degree. Mercury is left out because it\'s rarely easy to see.' }
 };
-PANELS.satellites = { title: 'Satellites', intro: 'The International Space Station, the Chinese space station Tiangong and other bright satellites are easy to see with the naked eye: a steady point of light gliding across the sky for a few minutes, usually just after dusk or before dawn.', list: () => '<p class="intro">Their passes will appear here once the app is hosted online. Satellite orbits change from day to day, so the app needs to fetch fresh orbit data from CelesTrak, which this preview page can\'t do.</p>', foot: 'Orbit data: CelesTrak (free). Pass predictions: satellite.js.' };
+/* ---------- Satellite passes: the ISS and Tiangong. Hubble isn't included: its orbit never comes far enough north to be seen from the UK. ---------- */
+const SATS = [{ id: 25544, name: 'ISS' }, { id: 48274, name: 'Tiangong' }];
+const TLE_KEY = 'moonphase.orbits';
+const SATJS = { src: 'https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js', integrity: 'sha384-e6V1JVpc+kVNTxT0gEOla7yL4c92Romsw7itPoipfzHbEjzUwPhTv6oeVDMHHzqT' }; /* MIT licence */
+let passCache = { key: '', html: '' }, passJob = null;
+function loadSatJs() {
+  return window.satellite ? Promise.resolve() : new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = SATJS.src; s.integrity = SATJS.integrity; s.crossOrigin = 'anonymous'; s.onload = res; s.onerror = rej;
+    document.head.appendChild(s);
+  });
+}
+/* Orbit data from CelesTrak, reused for 2 hours as their usage policy asks. Older data still gives good times for a few days. */
+async function getOrbits() {
+  let saved = null; try { saved = JSON.parse(localStorage.getItem(TLE_KEY)); } catch (err) {}
+  if (saved && Date.now() - saved.at < 2 * 3600e3) return saved.tles;
+  try {
+    const tles = {};
+    for (const s of SATS) {
+      const r = await fetch(`https://celestrak.org/NORAD/elements/gp.php?CATNR=${s.id}&FORMAT=tle`);
+      if (r.status !== 200) throw new Error('HTTP ' + r.status);
+      const L = (await r.text()).trim().split(/\r?\n/).map(x => x.trim());
+      if (L.length < 3 || !L[1].startsWith('1 ') || !L[2].startsWith('2 ')) throw new Error('format');
+      tles[s.id] = [L[1], L[2]];
+    }
+    try { localStorage.setItem(TLE_KEY, JSON.stringify({ at: Date.now(), tles })); } catch (err) {}
+    return tles;
+  } catch (err) { return saved && Date.now() - saved.at < 5 * dayMs ? saved.tles : null; }
+}
+/* Visible passes: at least 10° up, sky dark (sun below -6°), satellite still in sunlight. Checked every 20 seconds. */
+function findPasses(tles, from, days) {
+  const S = window.satellite, obs = { longitude: LNG * rad, latitude: LAT * rad, height: 0.02 }, out = [];
+  for (const sat of SATS) {
+    if (!tles[sat.id]) continue;
+    const rec = S.twoline2satrec(tles[sat.id][0], tles[sat.id][1]);
+    let pass = null;
+    for (let ms = from.valueOf(); ms < from.valueOf() + days * dayMs; ms += 20e3) {
+      const d = new Date(ms), pv = S.propagate(rec, d);
+      if (!pv || !pv.position) continue;
+      const look = S.ecfToLookAngles(obs, S.eciToEcf(pv.position, S.gstime(d)));
+      const el = look.elevation / rad, az = (look.azimuth / rad + 360) % 360;
+      let vis = false;
+      if (el >= 10 && sunAltitude(d, LAT, LNG) < -6 * rad) {
+        const c = sunCoords(toDays(d)), u = [cos(c.dec) * cos(c.ra), cos(c.dec) * sin(c.ra), sin(c.dec)], p = pv.position;
+        const along = p.x * u[0] + p.y * u[1] + p.z * u[2];
+        vis = along > 0 || Math.hypot(p.x - along * u[0], p.y - along * u[1], p.z - along * u[2]) > 6371; /* outside Earth's shadow */
+      }
+      if (vis) {
+        if (!pass) pass = { name: sat.name, start: d, startAz: az, max: el, maxAz: az };
+        pass.end = d; pass.endAz = az;
+        if (el > pass.max) { pass.max = el; pass.maxAz = az; }
+      } else if (pass) { out.push(pass); pass = null; }
+    }
+    if (pass) out.push(pass);
+  }
+  return out.filter(p => p.end - p.start >= 60e3).sort((a, b) => a.start - b.start);
+}
+function satelliteItems() {
+  const key = LAT.toFixed(2) + ',' + LNG.toFixed(2) + ',' + Math.floor(Date.now() / 3600e3);
+  if (passCache.key === key) return passCache.html;
+  if (!passJob) passJob = (async () => {
+    let html;
+    try {
+      const tles = await getOrbits();
+      if (!tles) throw new Error('no data');
+      await loadSatJs();
+      const at = compass => COMPASS8[Math.round(compass / 45) % 8];
+      let first = true;
+      html = findPasses(tles, new Date(), 7).map(p => {
+        const mins = Math.max(1, Math.round((p.end - p.start) / 60000));
+        const date = p.start.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + fmtTime(p.start) + ' to ' + fmtTime(p.end);
+        const h = item(p.start, date, `${p.name}, ${mins} min, up to ${Math.round(p.max)}°`, `Appears in the ${at(p.startAz)}, highest in the ${at(p.maxAz)}, disappears in the ${at(p.endAz)}.`, first);
+        first = false; return h;
+      }).join('') || '<p class="intro">No visible passes in the next 7 days. They come in runs of a week or two, a few weeks apart.</p>';
+      passCache = { key, html };
+    } catch (err) {
+      html = '<p class="intro">Couldn\'t get the latest orbit data just now, so passes can\'t be worked out. Try again later.</p>';
+    }
+    passJob = null;
+    if (lastTab === 'satellites' && openEl === esheet) esList.innerHTML = html;
+  })();
+  return '<p class="intro">Working out passes…</p>';
+}
+PANELS.satellites = { title: 'Satellites', intro: 'The International Space Station and China\'s Tiangong space station are easy to see with the naked eye: a steady point of light gliding across the sky for a few minutes, usually just after dusk or before dawn. These are their passes in the next 7 days that you can see from where you are: at least 10° up, in a dark sky, while lit by the sun.', list: satelliteItems, foot: 'Orbit data from CelesTrak. Passes are worked out here with satellite.js, so allow a minute either way. Hubble isn\'t listed: its orbit never comes far enough north to be seen from the UK.' };
 const esTabs = document.getElementById('es-tabs');
 function showTab(kind) {
   const P = PANELS[kind];
