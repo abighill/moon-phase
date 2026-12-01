@@ -35,12 +35,12 @@ h1{font-weight:500;font-size:clamp(34px,8vw,48px);line-height:1.05;margin:0;text
 .t .d{display:block;font-style:italic;color:var(--dim);font-size:13px;min-height:1.25em}
 button{font:inherit;color:var(--ink);background:none;border:0;cursor:pointer;pointer-events:auto}
 button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radius:6px}
-.today{font-style:italic;font-size:15px;color:var(--ink);border-bottom:1px solid rgba(239,233,218,.4);padding:10px 2px 2px;min-height:44px}
+.today{font-style:italic;font-size:15px;color:var(--ink);padding:10px 2px 2px;min-height:44px}
 .below{position:absolute;left:0;right:0;top:calc(var(--my) + var(--ms) / 2 + 10px);text-align:center;padding:0 16px;pointer-events:none}
 .now{position:relative;min-height:104px;margin-bottom:4px;font-style:italic;font-size:15px;line-height:1.4;color:var(--dim)}
 .now [hidden]{display:none}
 #sub{position:absolute;left:0;right:0;top:12px}
-.compass{font-style:italic;font-size:15px;color:var(--ink);border-bottom:1px solid rgba(239,233,218,.4);padding:6px 2px 1px;min-height:36px}
+.compass{font-style:italic;font-size:15px;color:var(--ink);padding:6px 2px 1px;min-height:36px}
 .nav{position:absolute;top:var(--my);transform:translateY(-50%);width:44px;height:64px;opacity:.45;font-size:30px;line-height:1}
 .nav:hover{opacity:.9}
 .prev{left:max(4px,1vw)}.next{right:max(4px,1vw)}
@@ -61,7 +61,9 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
 .when{font-style:italic;color:var(--dim);font-size:16px;margin:0 0 14px}
 .meaning{font-size:18px;line-height:1.5;margin:0 0 10px}
 .aka{font-size:16px;color:var(--dim);margin:0 0 16px}.aka b{font-weight:500;color:var(--ink)}
-.go{font-style:italic;font-size:16px;border-bottom:1px solid rgba(239,233,218,.45);padding:6px 2px 2px;min-height:40px;margin-bottom:18px}
+.go{font-style:italic;font-size:16px;padding:6px 2px 2px;min-height:40px;margin-bottom:18px}
+/* Text links share one style: a dotted underline (Close has none) */
+.today,.compass,.go,.credits a{text-decoration:underline dotted rgba(239,233,218,.45);text-underline-offset:5px}
 .go[hidden]{display:none}
 .yrtop{align-items:center}
 .sheet .yrtitle{font-size:clamp(26px,7vw,32px);margin:0;white-space:nowrap;font-variant-numeric:lining-nums}
@@ -76,7 +78,7 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
 .chip .dt{display:block;font-style:italic;font-size:13px;color:var(--dim);margin-top:2px}
 .chip[aria-pressed=true]{background:rgba(239,233,218,.1);border-color:rgba(239,233,218,.5)}
 .origin{font-style:italic;font-size:14px;line-height:1.5;color:var(--dim);margin:0}
-.credits{margin-top:12px}.credits a{color:inherit;text-underline-offset:3px}
+.credits{margin-top:12px}.credits a{color:inherit}
 @media(prefers-reduced-motion:reduce){.sheet,.veil{transition:none}}
 .i{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.17em;flex:none}
 .skybtn{position:absolute;left:50%;transform:translateX(-50%);bottom:max(8px,1.2svh);display:flex;flex-direction:column;align-items:center;min-width:88px;min-height:56px;padding:4px 10px;border-radius:12px}
@@ -503,7 +505,7 @@ const PER_DAY = 1 / 182; /* full-width drag = 182 days */
 let timesFor = null, timesCache = null;
 
 let offset = 0; /* days from now; fractional while dragging */
-let horizonAlt = 0, horizonTime = new Date();
+let horizonAlt = 0, horizonTime = new Date(), moonR = 96;
 
 const fmtDate = d => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const fmtTime = d => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -534,7 +536,9 @@ function render() {
 
   /* Lit shape: drawn bright limb to the right, then rotated to the real bright-limb angle */
   /* Size follows the moon's real distance: bigger at perigee, smaller at apogee */
-  const R = Math.min(104, 96 * 384400 / moonDistance(t)), f = il.fraction, rx = R * Math.abs(1 - 2 * f), sweep = f < 0.5 ? 0 : 1;
+  const R = Math.min(104, 96 * 384400 / moonDistance(t)), f = il.fraction;
+  moonR = R;
+  const rx = R * Math.abs(1 - 2 * f), sweep = f < 0.5 ? 0 : 1;
   const d = `M0,${-R} A${R},${R} 0 0 1 0,${R} A${rx.toFixed(2)},${R} 0 0 ${sweep} 0,${-R}Z`;
   const a = Math.floor(offset), k = offset - a, ca = tiltOn(a), cb = tiltOn(a + 1);
   const chi = ca + (((cb - ca) % (2 * PI) + 3 * PI) % (2 * PI) - PI) * k; /* blend the two days' tilt the short way round */
@@ -645,8 +649,16 @@ function drawHorizon() {
   const op = Math.max(0, 1 - Math.abs(offset));
   hz.style.opacity = op.toFixed(3);
   if (!W || !H || op === 0) return;
-  const cy = H * 0.44, span = horizonAlt >= 0 ? H - 36 - cy : cy - 36;
-  const y = Math.max(36, Math.min(H - 36, cy + (horizonAlt / 90) * span));
+  /* The line crosses the moon's disc only while it is rising or setting (within a quarter of a degree, the moon's real size).
+     Otherwise it sits clear of the moon: below it when the moon is up, above it when the moon is down, moving towards
+     the top or bottom of the screen as the altitude grows. Above the moon it stops short of the names at the top. */
+  const box = hz.getBoundingClientRect(), mb = document.querySelector('.stage').getBoundingClientRect();
+  const cy = mb.top - box.top + mb.height / 2, r = mb.width * moonR / 220;
+  const top = document.querySelector('header').getBoundingClientRect().bottom - box.top + 10, bottom = H - 36;
+  const a = Math.abs(horizonAlt), up = horizonAlt >= 0, edge = 0.25;
+  const room = Math.max(0, up ? bottom - (cy + r) : (cy - r) - top);
+  const d = a <= edge ? r * a / edge : r + room * Math.min(1, (a - edge) / (90 - edge));
+  const y = up ? cy + d : cy - d;
   hz.innerHTML = `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="rgba(239,233,218,.38)" stroke-width="1"/>`;
 }
 
