@@ -181,7 +181,7 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
   <div id="es-warn"></div>
   <div class="evs" id="es-list"></div>
   <p class="origin" id="es-foot"></p>
-  <p class="origin credits">Place names <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>.</p>
+  <p class="origin credits">Place names <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>. <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>.</p>
 </section>
 
 <script>
@@ -197,8 +197,6 @@ let LAT = 51.4769, LNG = -0.0005, PLACE = 'Greenwich';
 const LOC_KEY = 'moonphase.location';
 const PLACE_NAMES = true; /* false switches off place-name lookups (OpenStreetMap Nominatim); the app then just says "Here" */
 try { const s = JSON.parse(localStorage.getItem(LOC_KEY)); if (s && isFinite(s.lat) && isFinite(s.lng)) { LAT = s.lat; LNG = s.lng; PLACE = s.place || 'Here'; } } catch (err) {}
-/* Sample cloud cover for today. Live version: Open-Meteo hourly cloud_cover */
-const SAMPLE_CLOUD = 72;
 
 /* Moon maths, ported from SunCalc (c) Vladimir Agafonkin, BSD licence */
 const PI = Math.PI, sin = Math.sin, cos = Math.cos, tan = Math.tan, asin = Math.asin, atan = Math.atan2, acos = Math.acos, rad = PI / 180;
@@ -591,12 +589,15 @@ function drawNow(pos) {
   elLoc.textContent = a >= 0
     ? `${PLACE} at ${fmtTime(horizonTime)}: ${a}° up in the ${dir}`
     : `${PLACE} at ${fmtTime(horizonTime)}: ${Math.abs(a)}° below the horizon, ${dir}`;
-  const c = SAMPLE_CLOUD;
-  const vis = horizonAlt < 0 ? 'moon is below the horizon' : c < 30 ? 'good visibility' : c < 70 ? 'moon may break through' : 'moon likely hidden';
-  elWx.textContent = `Cloud cover ${c}%, ${vis} (sample data)`;
   const bk = fmtTime(new Date());
   if (bestCache.key !== bk) bestCache = { key: bk, v: bestTime(new Date()) };
   const b = bestCache.v, dirOf = x => COMPASS8[Math.round(x.bearing / 45) % 8];
+  /* Cloud now, and at the best time to look when that's more than an hour away */
+  const c = cloudAt(new Date()), cb = b.dark && b.dark.t - Date.now() > 3600e3 ? cloudAt(b.dark.t) : null;
+  const look = x => x < 30 ? 'good visibility' : x < 70 ? 'may break through' : 'likely hidden';
+  elWx.textContent = c === null ? 'Cloud cover not available right now'
+    : cb !== null ? `Cloud cover ${Math.round(c)}% now, ${Math.round(cb)}% at ${fmtTime(b.dark.t)}, ${look(cb)}`
+    : `Cloud cover ${Math.round(c)}%, ${horizonAlt < 0 ? 'moon is below the horizon' : 'moon ' + look(c)}`;
   elBest.textContent = b.dark ? `Best time to look: ${fmtTime(b.dark.t)}, ${Math.round(b.dark.alt)}° up in the ${dirOf(b.dark)}`
     : b.day ? `Up in daylight only: highest at ${fmtTime(b.day.t)} in the ${dirOf(b.day)}` : 'Not well placed in the next 24 hours';
   btnCompass.hidden = !('DeviceOrientationEvent' in window) || (compassOn && heading !== null);
@@ -893,6 +894,7 @@ function useLocation(lat, lng) {
   render();
   setTimeout(() => { PAIRINGS = planetPairings(new Date(), 365); render(); }, 50);
   if (!keepName && PLACE_NAMES) lookUpPlace(lat, lng);
+  refreshCloud();
 }
 /* One reverse lookup, coordinates rounded to about 100 m. Policy: operations.osmfoundation.org/policies/nominatim */
 async function lookUpPlace(lat, lng) {
@@ -909,8 +911,33 @@ if ('geolocation' in navigator) navigator.geolocation.getCurrentPosition(
   p => useLocation(p.coords.latitude, p.coords.longitude), () => {},
   { enableHighAccuracy: false, timeout: 15000, maximumAge: 30 * 60000 });
 
+/* Live cloud cover from Open-Meteo (free, no key, CC BY 4.0): two days of hourly values, kept on the phone and refreshed at most hourly */
+const WX_KEY = 'moonphase.cloud';
+let wx = null, wxBusy = false;
+try { wx = JSON.parse(localStorage.getItem(WX_KEY)); } catch (err) {}
+function cloudAt(t) {
+  if (!wx || !wx.times || kmBetween(LAT, LNG, wx.lat, wx.lng) > 5) return null;
+  const s = t.valueOf() / 1000, i = wx.times.findIndex(x => s >= x && s < x + 3600);
+  return i < 0 || wx.cloud[i] == null ? null : wx.cloud[i];
+}
+async function refreshCloud() {
+  if (wxBusy || (wx && Date.now() - wx.at < 3600e3 && kmBetween(LAT, LNG, wx.lat, wx.lng) <= 5)) return;
+  wxBusy = true;
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${LAT.toFixed(2)}&longitude=${LNG.toFixed(2)}&hourly=cloud_cover&timeformat=unixtime&forecast_days=2`);
+    if (r.ok) {
+      const j = await r.json();
+      wx = { at: Date.now(), lat: LAT, lng: LNG, times: j.hourly.time, cloud: j.hourly.cloud_cover };
+      try { localStorage.setItem(WX_KEY, JSON.stringify(wx)); } catch (err) {}
+      bestCache.key = ''; render();
+    }
+  } catch (err) {}
+  wxBusy = false;
+}
+
 const ro = new ResizeObserver(drawHorizon); ro.observe(hz);
-setInterval(() => { if (!dragging) render(); }, 60000);
+setInterval(() => { if (!dragging) render(); refreshCloud(); }, 60000);
+refreshCloud();
 render();
 setTimeout(() => { PAIRINGS = planetPairings(new Date(), 365); timesFor = null; render(); }, 50);
 }
