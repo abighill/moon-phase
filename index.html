@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moon Phase</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, elegant, nocturnal
+   IDEA: a nightly almanac plate, one moon per page
+   PICTURE: the moon itself, lit and tilted by real geometry
+   COLOUR and TYPE: deep blue night, off-white moon; Cormorant Garamond
+   LAYOUT: moon just above centre, names above, date and times below, horizon across */
+:root{color-scheme:dark;--bg:#0a1633;--bg2:#15295a;--moon:#f3efe4;--dark:#16284f;--ink:#efe9da;--dim:rgba(239,233,218,.64);--my:41%;--ms:min(90vw,38svh)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);overflow-x:hidden}
+body{font:17px/1.4 "Cormorant Garamond",Georgia,serif}
+.sky{position:relative;height:max(100svh,660px);background:radial-gradient(ellipse at 50% var(--my),var(--bg2),var(--bg) 72%);touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab;overflow:hidden}
+.sky.drag{cursor:grabbing}
+.stage{position:absolute;left:50%;top:var(--my);width:var(--ms);aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none}
+.moon{display:block;width:100%;height:100%;overflow:visible}
+#hz{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+header{position:absolute;left:0;right:0;text-align:center;padding:0 16px;pointer-events:none}
+header{top:clamp(16px,4.5svh,48px)}
+.season{font-style:italic;font-size:19px;color:var(--dim);margin-bottom:2px}
+h1{font-weight:500;font-size:clamp(34px,8vw,48px);line-height:1.05;margin:0;text-wrap:balance}
+.lit{font-style:italic;color:var(--dim);font-size:15px;margin-top:4px}
+.date{font-size:clamp(22px,5.4vw,28px);white-space:nowrap}
+.times{display:flex;justify-content:center;gap:clamp(28px,10vw,64px);margin-top:8px}
+.t{text-align:center;white-space:nowrap}
+.t .k{display:block;font-style:italic;color:var(--dim);font-size:14px}
+.t .v{display:block;font-size:22px;line-height:1.1;font-variant-numeric:lining-nums}
+.t .d{display:block;font-style:italic;color:var(--dim);font-size:13px;min-height:1.25em}
+button{font:inherit;color:var(--ink);background:none;border:0;cursor:pointer;pointer-events:auto}
+button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radius:6px}
+.today{font-style:italic;font-size:15px;color:var(--ink);border-bottom:1px solid rgba(239,233,218,.4);padding:10px 2px 2px;min-height:44px}
+.below{position:absolute;left:0;right:0;top:calc(var(--my) + var(--ms) / 2 + 10px);text-align:center;padding:0 16px;pointer-events:none}
+.now{position:relative;min-height:104px;margin-bottom:4px;font-style:italic;font-size:15px;line-height:1.4;color:var(--dim)}
+.now [hidden]{display:none}
+#sub{position:absolute;left:0;right:0;top:12px}
+.compass{font-style:italic;font-size:15px;color:var(--ink);border-bottom:1px solid rgba(239,233,218,.4);padding:6px 2px 1px;min-height:36px}
+.nav{position:absolute;top:var(--my);transform:translateY(-50%);width:44px;height:64px;opacity:.45;font-size:30px;line-height:1}
+.nav:hover{opacity:.9}
+.prev{left:max(4px,1vw)}.next{right:max(4px,1vw)}
+.dir{position:absolute;top:var(--my);transform:translateY(-50%);text-align:center;pointer-events:none;width:52px}
+.dir[hidden]{display:none}
+.dir .n{display:block;font-style:italic;font-size:14px;color:var(--dim)}
+.dir.l{left:4px}.dir.r{right:4px}
+.season-btn{font-style:italic;font-size:19px;color:var(--dim);margin-bottom:2px;padding:4px 6px;min-height:36px;text-decoration:underline dotted rgba(239,233,218,.45);text-underline-offset:5px}
+.season-btn:hover{color:var(--ink)}
+.veil{position:fixed;inset:0;background:rgba(3,8,22,.55);opacity:0;pointer-events:none;transition:opacity .25s}
+.sheet{position:fixed;left:50%;bottom:0;width:min(100%,560px);max-height:86svh;overflow-y:auto;transform:translate(-50%,105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);background:#0f1e44;border-radius:22px 22px 0 0;border-top:1px solid rgba(239,233,218,.14);padding:12px clamp(18px,5vw,32px) 28px;color:var(--ink)}
+.open .veil{opacity:1;pointer-events:auto}.sheet.on{transform:translate(-50%,0)}
+.grab{width:40px;height:4px;border-radius:2px;background:rgba(239,233,218,.25);margin:0 auto 10px}
+.sheet-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.sheet h2{font-weight:500;font-size:clamp(32px,8vw,40px);line-height:1.05;margin:6px 0 2px}
+.close{display:flex;align-items:center;gap:5px;font-style:italic;font-size:15px;color:var(--dim);min-height:44px;padding:0 4px}
+.close .i{width:18px;height:18px}
+.when{font-style:italic;color:var(--dim);font-size:16px;margin:0 0 14px}
+.meaning{font-size:18px;line-height:1.5;margin:0 0 10px}
+.aka{font-size:16px;color:var(--dim);margin:0 0 16px}.aka b{font-weight:500;color:var(--ink)}
+.go{font-style:italic;font-size:16px;border-bottom:1px solid rgba(239,233,218,.45);padding:6px 2px 2px;min-height:40px;margin-bottom:18px}
+.go[hidden]{display:none}
+.yrtop{align-items:center}
+.sheet .yrtitle{font-size:clamp(26px,7vw,32px);margin:0;white-space:nowrap;font-variant-numeric:lining-nums}
+.mhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.mhead .go{flex:none;margin:0}
+.mname{font-weight:500;font-size:clamp(24px,6.2vw,28px);line-height:1.1;margin:0 0 2px}
+.row{display:flex;align-items:stretch;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;padding:2px 2px 10px;margin:12px -2px 16px}
+.ymark{flex:none;display:flex;align-items:center;padding:0 2px;font-style:italic;font-size:14px;color:var(--dim);font-variant-numeric:lining-nums}
+.chip{flex:none;scroll-snap-align:center;width:108px;min-height:92px;padding:10px 8px;border:1px solid rgba(239,233,218,.16);border-radius:14px;text-align:center}
+.chip .dot{display:block;width:18px;height:18px;margin:0 auto 6px;border-radius:50%;background:var(--moon);box-shadow:0 0 8px rgba(243,239,228,.45)}
+.chip .nm{display:flex;align-items:center;justify-content:center;min-height:2.3em;font-size:16px;line-height:1.15}
+.chip .dt{display:block;font-style:italic;font-size:13px;color:var(--dim);margin-top:2px}
+.chip[aria-pressed=true]{background:rgba(239,233,218,.1);border-color:rgba(239,233,218,.5)}
+.origin{font-style:italic;font-size:14px;line-height:1.5;color:var(--dim);margin:0}
+@media(prefers-reduced-motion:reduce){.sheet,.veil{transition:none}}
+.i{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.17em;flex:none}
+.skybtn{position:absolute;left:50%;transform:translateX(-50%);bottom:max(8px,1.2svh);display:flex;flex-direction:column;align-items:center;min-width:88px;min-height:56px;padding:4px 10px;border-radius:12px}
+.skybtn .i{width:28px;height:28px}
+.skybtn .lb{font-style:italic;font-size:13px;color:var(--dim);margin-top:2px}
+.skybtn:hover .lb{color:var(--ink)}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:16px -4px 24px;padding:0 4px 2px}
+.tab{flex:1 0 auto;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:76px;min-height:58px;padding:8px 6px;border-radius:12px;color:var(--dim);border:1px solid transparent;font-size:14px;font-style:italic}
+.tab .i{width:26px;height:26px}
+.tab[aria-selected=true]{color:var(--ink);border-color:rgba(239,233,218,.35);background:rgba(239,233,218,.06)}
+.now .i{margin-right:6px;opacity:.85}
+.compass .i,.today .i{margin-right:6px}
+.dir .i{display:block;width:40px;height:40px;margin:auto}
+.nav .i{width:30px;height:30px}
+.intro{font-size:17px;line-height:1.5;margin:4px 0 14px}
+.warn{font-size:15px;line-height:1.45;margin:0 0 14px;padding:10px 12px;border-radius:10px;background:rgba(239,233,218,.08)}
+.evs{display:flex;flex-direction:column;gap:8px;margin:0 0 16px}
+.ev{display:block;width:100%;text-align:left;padding:10px 12px;border:1px solid rgba(239,233,218,.16);border-radius:12px;min-height:44px}
+.ev:hover{border-color:rgba(239,233,218,.45)}
+.ev.next{border-color:rgba(239,233,218,.5);background:rgba(239,233,218,.06)}
+.ev .ed{display:block;font-style:italic;font-size:14px;color:var(--dim)}
+.ev .et{display:block;font-size:18px;line-height:1.25}
+.ev .ex{display:block;font-size:15px;color:var(--dim);line-height:1.4;margin-top:2px}
+@media(max-width:600px){.nav{display:none}}
+.fade{animation:fadein .3s ease-out}
+@keyframes fadein{from{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.fade{animation:none}}
+</style>
+</head>
+<body>
+<main class="sky" id="sky" aria-label="Moon phase viewer. Swipe left or right, or use the arrow keys, to change the date.">
+  <div class="stage">
+  <svg class="moon" viewBox="-110 -110 220 220" aria-hidden="true">
+    <defs>
+      <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+        <feGaussianBlur stdDeviation="5" result="b"/>
+        <feColorMatrix in="b" type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 .55 0" result="g"/>
+        <feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+    <circle r="96" id="darkside" fill="var(--dark)"/>
+    <circle r="96" id="rim" fill="none" stroke="rgba(239,233,218,.08)" stroke-width=".8"/>
+    <path id="lit" fill="var(--moon)" filter="url(#glow)"/>
+  </svg>
+  </div>
+  <svg id="hz" aria-hidden="true"></svg>
+
+  <header>
+    <button class="season-btn" id="season" aria-haspopup="dialog" aria-controls="sheet"></button>
+    <h1 id="phase">Moon</h1>
+    <div class="lit" id="lit-pc"></div>
+  </header>
+
+  <div class="dir l" id="dir-l" hidden aria-live="polite"><span class="c" data-ic="left"></span><span class="n" id="dir-l-n"></span></div>
+  <div class="dir r" id="dir-r" hidden aria-live="polite"><span class="c" data-ic="right"></span><span class="n" id="dir-r-n"></span></div>
+
+  <button class="nav prev" id="prev" aria-label="Previous day"><span data-ic="left"></span></button>
+  <button class="nav next" id="next" aria-label="Next day"><span data-ic="right"></span></button>
+
+  <div class="below">
+    <div class="now">
+      <div id="now-today">
+        <div><span data-ic="pin"></span><span id="now-loc"></span></div>
+        <div><span data-ic="clock"></span><span id="now-best"></span></div>
+        <div><span data-ic="cloud"></span><span id="now-wx"></span></div>
+        <div id="now-cmp"><button class="compass" id="compass" hidden><span data-ic="compass"></span>Use compass</button><span id="cmp-t"></span></div>
+      </div>
+      <div id="sub"></div>
+    </div>
+    <div class="date" id="date"></div>
+    <div class="times">
+      <div class="t"><span class="k">Moonrise</span><span class="v" id="rise"></span><span class="d" id="rise-d"></span></div>
+      <div class="t"><span class="k">Moonset</span><span class="v" id="set"></span><span class="d" id="set-d"></span></div>
+    </div>
+  </div>
+  <button class="skybtn" id="skybtn" aria-haspopup="dialog" aria-controls="esheet"><span data-ic="sky"></span><span class="lb">Sky events</span></button>
+</main>
+<div class="veil" id="veil"></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-title" aria-hidden="true">
+  <div class="grab"></div>
+  <div class="sheet-top yrtop">
+    <h2 class="yrtitle" id="sh-title"></h2>
+    <button class="close" id="sh-close"><span data-ic="close"></span>Close</button>
+  </div>
+  <div class="row" id="sh-row"></div>
+  <div class="mhead"><h3 class="mname" id="sh-name"></h3><button class="go" id="sh-go">Show this moon</button></div>
+  <p class="when" id="sh-when"></p>
+  <p class="meaning" id="sh-meaning"></p>
+  <p class="aka" id="sh-aka"></p>
+  <p class="origin">Most of these names were made popular by the Old Farmer's Almanac. They come from Native American, colonial American and Anglo-Saxon traditions, and originally named the whole lunar month, not only the night of the full moon.</p>
+</section>
+<section class="sheet" id="esheet" role="dialog" aria-modal="true" aria-labelledby="es-title" aria-hidden="true">
+  <div class="grab"></div>
+  <div class="sheet-top"><h2 id="es-title">Sky events</h2><button class="close" id="es-close"><span data-ic="close"></span>Close</button></div>
+  <div class="tabs" role="tablist" id="es-tabs">
+    <button class="tab" role="tab" data-panel="eclipses"><span data-ic="eclipse"></span>Eclipses</button>
+    <button class="tab" role="tab" data-panel="meteors"><span data-ic="meteor"></span>Meteors</button>
+    <button class="tab" role="tab" data-panel="planets"><span data-ic="planet"></span>Planets</button>
+    <button class="tab" role="tab" data-panel="satellites"><span data-ic="satellite"></span>Satellites</button>
+  </div>
+  <p class="intro" id="es-intro"></p>
+  <div id="es-warn"></div>
+  <div class="evs" id="es-list"></div>
+  <p class="origin" id="es-foot"></p>
+</section>
+
+<script>
+{
+/* Icons: inline SVGs from the chosen set */
+const ICONS = {"moon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" /> <path d=\"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008\" /> <path d=\"M17 4a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2\" /> <path d=\"M19 11h2m-1 -1v2\" /> </svg>", "meteor": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" /> <path d=\"M21 3l-5 9h5l-6.891 7.086a6.5 6.5 0 1 1 -8.855 -9.506l7.746 -6.58l-1 5l9 -5\" /> <path d=\"M7 14.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0\" /> </svg>", "planet": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" /> <path d=\"M18.816 13.58c2.292 2.138 3.546 4 3.092 4.9c-.745 1.46 -5.783 -.259 -11.255 -3.838c-5.47 -3.579 -9.304 -7.664 -8.56 -9.123c.464 -.91 2.926 -.444 5.803 .805\" /> <path d=\"M5 12a7 7 0 1 0 14 0a7 7 0 1 0 -14 0\" /> </svg>", "compass": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" /> <path d=\"M8 16l2 -6l6 -2l-2 6l-6 2\" /> <path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\" /> <path d=\"M12 3l0 2\" /> <path d=\"M12 19l0 2\" /> <path d=\"M3 12l2 0\" /> <path d=\"M19 12l2 0\" /> </svg>", "calendar": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" /> <path d=\"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12\" /> <path d=\"M16 3v4\" /> <path d=\"M8 3v4\" /> <path d=\"M4 11h16\" /> </svg>", "clock": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" /> <path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0\" /> <path d=\"M12 7v5l3 3\" /> </svg>", "left": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" /> <path d=\"M15 6l-6 6l6 6\" /> </svg>", "right": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" /> <path d=\"M9 6l6 6l-6 6\" /> </svg>", "pin": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" /> <path d=\"M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0\" /> <path d=\"M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0\" /> </svg>", "cloud": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" /> <path d=\"M6.657 18c-2.572 0 -4.657 -2.007 -4.657 -4.483c0 -2.475 2.085 -4.482 4.657 -4.482c.393 -1.762 1.794 -3.2 3.675 -3.773c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.913 0 3.464 1.56 3.464 3.486c0 1.927 -1.551 3.487 -3.465 3.487h-11.878\" /> </svg>", "sky": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" /> <path d=\"M6 21l6 -5l6 5\" /> <path d=\"M12 13v8\" /> <path d=\"M3.294 13.678l.166 .281c.52 .88 1.624 1.265 2.605 .91l14.242 -5.165a1.023 1.023 0 0 0 .565 -1.456l-2.62 -4.705a1.087 1.087 0 0 0 -1.447 -.42l-.056 .032l-12.694 7.618c-1.02 .613 -1.357 1.897 -.76 2.905l-.001 0\" /> <path d=\"M14 5l3 5.5\" /> </svg>", "satellite": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" /> <path d=\"M3.707 6.293l2.586 -2.586a1 1 0 0 1 1.414 0l5.586 5.586a1 1 0 0 1 0 1.414l-2.586 2.586a1 1 0 0 1 -1.414 0l-5.586 -5.586a1 1 0 0 1 0 -1.414\" /> <path d=\"M6 10l-3 3l3 3l3 -3\" /> <path d=\"M10 6l3 -3l3 3l-3 3\" /> <path d=\"M12 12l1.5 1.5\" /> <path d=\"M14.5 17a2.5 2.5 0 0 0 2.5 -2.5\" /> <path d=\"M15 21a6 6 0 0 0 6 -6\" /> </svg>", "close": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" /> <path d=\"M18 6l-12 12\" /> <path d=\"M6 6l12 12\" /> </svg>", "eclipse": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12.0\" cy=\"12.0\" r=\"5.76\"/><path d=\"M17.47 13.80 A5.76 5.76 0 0 1 10.20 6.53\"/><line x1=\"19.54\" y1=\"15.12\" x2=\"21.53\" y2=\"15.95\"/><line x1=\"15.12\" y1=\"19.54\" x2=\"15.95\" y2=\"21.53\"/><line x1=\"8.88\" y1=\"19.54\" x2=\"8.05\" y2=\"21.53\"/><line x1=\"4.46\" y1=\"15.12\" x2=\"2.47\" y2=\"15.95\"/><line x1=\"4.46\" y1=\"8.88\" x2=\"2.47\" y2=\"8.05\"/><line x1=\"8.88\" y1=\"4.46\" x2=\"8.05\" y2=\"2.47\"/><line x1=\"15.12\" y1=\"4.46\" x2=\"15.95\" y2=\"2.47\"/><line x1=\"19.54\" y1=\"8.88\" x2=\"21.53\" y2=\"8.05\"/></svg>"};
+const ic = n => (ICONS[n] || '').replace('<svg', '<svg class="i" aria-hidden="true" focusable="false"');
+for (const el of document.querySelectorAll('[data-ic]')) el.outerHTML = ic(el.dataset.ic);
+
+/* Location: fixed for this draft (artifact pages can't request it) */
+const LAT = 51.4565, LNG = -0.0115, PLACE = 'Lewisham';
+/* Sample cloud cover for today. Live version: Open-Meteo hourly cloud_cover */
+const SAMPLE_CLOUD = 72;
+
+/* Moon maths, ported from SunCalc (c) Vladimir Agafonkin, BSD licence */
+const PI = Math.PI, sin = Math.sin, cos = Math.cos, tan = Math.tan, asin = Math.asin, atan = Math.atan2, acos = Math.acos, rad = PI / 180;
+const dayMs = 864e5, J1970 = 2440588, J2000 = 2451545, e = rad * 23.4397;
+const toDays = d => d.valueOf() / dayMs - 0.5 + J1970 - J2000;
+const ra = (l, b) => atan(sin(l) * cos(e) - tan(b) * sin(e), cos(l));
+const dec = (l, b) => asin(sin(b) * cos(e) + cos(b) * sin(e) * sin(l));
+const alt = (H, phi, d) => asin(sin(phi) * sin(d) + cos(phi) * cos(d) * cos(H));
+const sidereal = (d, lw) => rad * (280.16 + 360.9856235 * d) - lw;
+const refraction = h => { if (h < 0) h = 0; return 0.0002967 / tan(h + 0.00312536 / (h + 0.08901179)); };
+function sunCoords(d) {
+  const M = rad * (357.5291 + 0.98560028 * d);
+  const C = rad * (1.9148 * sin(M) + 0.02 * sin(2 * M) + 0.0003 * sin(3 * M));
+  const L = M + C + rad * 102.9372 + PI;
+  return { dec: dec(L, 0), ra: ra(L, 0) };
+}
+function moonCoords(d) {
+  const L = rad * (218.316 + 13.176396 * d), M = rad * (134.963 + 13.064993 * d), F = rad * (93.272 + 13.229350 * d);
+  const l = L + rad * 6.289 * sin(M), b = rad * 5.128 * sin(F);
+  return { ra: ra(l, b), dec: dec(l, b), dist: 385001 - 20905 * cos(M) };
+}
+function moonPosition(date, lat, lng) {
+  const lw = rad * -lng, phi = rad * lat, d = toDays(date), c = moonCoords(d);
+  const H = sidereal(d, lw) - c.ra;
+  let h = alt(H, phi, c.dec);
+  const pa = atan(sin(H), tan(phi) * cos(c.dec) - sin(c.dec) * cos(H));
+  h -= asin(6378.14 / c.dist) * cos(h); /* parallax: we view from Earth's surface, not its centre */
+  h += refraction(h);
+  const az = atan(sin(H), cos(H) * sin(phi) - tan(c.dec) * cos(phi)); /* from south, westward */
+  return { altitude: h, parallacticAngle: pa, bearing: (az / rad + 540) % 360 };
+}
+function moonIllumination(date) {
+  const d = toDays(date), s = sunCoords(d), m = moonCoords(d), sd = 149598000;
+  const phi = acos(sin(s.dec) * sin(m.dec) + cos(s.dec) * cos(m.dec) * cos(s.ra - m.ra));
+  const inc = atan(sd * sin(phi), m.dist - sd * cos(phi));
+  const angle = atan(cos(s.dec) * sin(s.ra - m.ra), sin(s.dec) * cos(m.dec) - cos(s.dec) * sin(m.dec) * cos(s.ra - m.ra));
+  return { fraction: (1 + cos(inc)) / 2, phase: 0.5 + 0.5 * inc * (angle < 0 ? -1 : 1) / PI, angle };
+}
+/* Moonrise and moonset: scan altitude around a moment, refine each horizon crossing */
+const RISE_ALT = -0.27 * rad; /* centre of the moon when its top edge touches the horizon */
+function horizonEvents(t, lat, lng) {
+  const out = [], step = dayMs / 48;
+  let prevT = t.valueOf() - 26 * 2 * step, prevV = moonPosition(new Date(prevT), lat, lng).altitude - RISE_ALT;
+  for (let k = -51; k <= 44 * 2; k++) {
+    const tt = t.valueOf() + k * step, v = moonPosition(new Date(tt), lat, lng).altitude - RISE_ALT;
+    if (Math.sign(v) !== Math.sign(prevV)) {
+      let lo = prevT, hi = tt, vlo = prevV;
+      for (let i = 0; i < 14; i++) {
+        const m = (lo + hi) / 2, vm = moonPosition(new Date(m), lat, lng).altitude - RISE_ALT;
+        if (Math.sign(vm) === Math.sign(vlo)) { lo = m; vlo = vm; } else hi = m;
+      }
+      out.push({ type: v > 0 ? 'rise' : 'set', time: new Date((lo + hi) / 2) });
+    }
+    prevT = tt; prevV = v;
+  }
+  return out;
+}
+/* The moon's current pass: if it's up, when it rose and when it will set; if not, its next rise and the set after */
+function moonPass(t, lat, lng) {
+  const ev = horizonEvents(t, lat, lng), now = t.valueOf();
+  const up = moonPosition(t, lat, lng).altitude > RISE_ALT;
+  let rise = null, set = null;
+  if (up) {
+    for (const e of ev) if (e.type === 'rise' && e.time.valueOf() <= now) rise = e.time;
+    set = (ev.find(e => e.type === 'set' && e.time.valueOf() > now) || {}).time || null;
+  } else {
+    rise = (ev.find(e => e.type === 'rise' && e.time.valueOf() > now) || {}).time || null;
+    if (rise) set = (ev.find(e => e.type === 'set' && e.time > rise) || {}).time || null;
+  }
+  return { rise, set };
+}
+/* ---------- Extra astronomy: distance, sun, planets ---------- */
+function moonDistance(date) { /* km, main periodic terms */
+  const d = toDays(date);
+  const M = rad * (134.963 + 13.064993 * d), D = rad * (297.850 + 12.190749 * d), Ms = rad * (357.5291 + 0.98560028 * d);
+  return 385000.56 - 20905.355 * cos(M) - 3699.111 * cos(2 * D - M) - 2955.968 * cos(2 * D) - 569.925 * cos(2 * M) + 48.888 * cos(Ms) - 3.149 * cos(2 * rad * (93.272 + 13.229350 * d)) + 246.158 * cos(2 * D - 2 * M) - 152.138 * cos(2 * D - Ms - M) - 170.733 * cos(2 * D + M) - 204.586 * cos(2 * D - Ms) - 129.620 * cos(M - Ms) + 108.743 * cos(D) + 104.755 * cos(M + Ms);
+}
+function moonEcliptic(d) { /* longitude and latitude of date, radians */
+  const L = rad * (218.316 + 13.176396 * d), M = rad * (134.963 + 13.064993 * d), F = rad * (93.272 + 13.229350 * d);
+  const D = rad * (297.850 + 12.190749 * d), Ms = rad * (357.5291 + 0.98560028 * d);
+  const lon = L + rad * (6.289 * sin(M) + 1.274 * sin(2 * D - M) + 0.658 * sin(2 * D) + 0.214 * sin(2 * M) - 0.186 * sin(Ms) - 0.114 * sin(2 * F) + 0.059 * sin(2 * D - 2 * M) + 0.057 * sin(2 * D - Ms - M) + 0.053 * sin(2 * D + M) + 0.046 * sin(2 * D - Ms) - 0.041 * sin(M - Ms) - 0.035 * sin(D) - 0.031 * sin(M + Ms));
+  const lat = rad * (5.128 * sin(F) + 0.2806 * sin(M + F) + 0.2777 * sin(M - F) + 0.1732 * sin(2 * D - F));
+  return { lon, lat };
+}
+function sunAltitude(date, lat, lng) {
+  const d = toDays(date), c = sunCoords(d), H = sidereal(d, rad * -lng) - c.ra;
+  return alt(H, rad * lat, c.dec);
+}
+/* Planets: JPL approximate Keplerian elements (J2000, valid 1800-2050) */
+const ELEMENTS = {
+  Venus:   [0.72333566, 0.00000390, 0.00677672, -0.00004107, 3.39467605, -0.00078890, 181.97909950, 58517.81538729, 131.60246718, 0.00268329, 76.67984255, -0.27769418],
+  Earth:   [1.00000261, 0.00000562, 0.01671123, -0.00004392, -0.00001531, -0.01294668, 100.46457166, 35999.37244981, 102.93768193, 0.32327364, 0, 0],
+  Mars:    [1.52371034, 0.00001847, 0.09339410, 0.00007882, 1.84969142, -0.00813131, -4.55343205, 19140.30268499, -23.94362959, 0.44441088, 49.55953891, -0.29257343],
+  Jupiter: [5.20288700, -0.00011607, 0.04838624, -0.00013253, 1.30439695, -0.00183714, 34.39644051, 3034.74612775, 14.72847983, 0.21252668, 100.47390909, 0.20469106],
+  Saturn:  [9.53667594, -0.00125060, 0.05386179, -0.00050991, 2.48599187, 0.00193609, 49.95424423, 1222.49362201, 92.59887831, -0.41897216, 113.66242448, -0.28867794]
+};
+function helio(name, T) {
+  const k = ELEMENTS[name];
+  const a = k[0] + k[1] * T, ec = k[2] + k[3] * T, I = rad * (k[4] + k[5] * T), L = k[6] + k[7] * T, w = k[8] + k[9] * T, O = rad * (k[10] + k[11] * T);
+  let Mm = ((L - w) % 360 + 540) % 360 - 180; Mm *= rad;
+  let E = Mm + ec * sin(Mm);
+  for (let i = 0; i < 6; i++) E -= (E - ec * sin(E) - Mm) / (1 - ec * cos(E));
+  const xp = a * (cos(E) - ec), yp = a * Math.sqrt(1 - ec * ec) * sin(E), om = rad * w - O;
+  return {
+    x: (cos(om) * cos(O) - sin(om) * sin(O) * cos(I)) * xp + (-sin(om) * cos(O) - cos(om) * sin(O) * cos(I)) * yp,
+    y: (cos(om) * sin(O) + sin(om) * cos(O) * cos(I)) * xp + (-sin(om) * sin(O) + cos(om) * cos(O) * cos(I)) * yp,
+    z: sin(om) * sin(I) * xp + cos(om) * sin(I) * yp
+  };
+}
+function planetEcliptic(name, d) { /* geocentric, of date */
+  const T = d / 36525, p = helio(name, T), g = helio('Earth', T);
+  const x = p.x - g.x, y = p.y - g.y, z = p.z - g.z;
+  return { lon: atan(y, x) + rad * 1.3969713 * T, lat: atan(z, Math.hypot(x, y)) };
+}
+const angSep = (a, b) => acos(Math.min(1, sin(a.lat) * sin(b.lat) + cos(a.lat) * cos(b.lat) * cos(a.lon - b.lon)));
+function bodyAltitude(ecl, date, lat, lng) {
+  const d = toDays(date), H = sidereal(d, rad * -lng) - ra(ecl.lon, ecl.lat);
+  return { alt: alt(H, rad * lat, dec(ecl.lon, ecl.lat)), bearing: (atan(sin(H), cos(H) * sin(rad * lat) - tan(dec(ecl.lon, ecl.lat)) * cos(rad * lat)) / rad + 540) % 360 };
+}
+
+/* Seasonal names: each cycle takes the name of its full moon */
+const SYN = 29.530588853;
+const MONTH_MOONS = ['Wolf Moon', 'Snow Moon', 'Worm Moon', 'Pink Moon', 'Flower Moon', 'Strawberry Moon', 'Buck Moon', 'Sturgeon Moon', 'Corn Moon', "Hunter's Moon", 'Beaver Moon', 'Cold Moon'];
+/* Sun-moon elongation with the main lunar terms, accurate to within an hour or so */
+function elongation(d) {
+  const Ms = rad * (357.5291 + 0.98560028 * d);
+  const sunLon = rad * (280.46646 + 0.98564736 * d - 0.0057) + rad * (1.9148 * sin(Ms) + 0.02 * sin(2 * Ms) + 0.0003 * sin(3 * Ms)); /* of date, like the moon */
+  const L = rad * (218.316 + 13.176396 * d), M = rad * (134.963 + 13.064993 * d), D = rad * (297.850 + 12.190749 * d);
+  const moonLon = L + rad * (6.289 * sin(M) + 1.274 * sin(2 * D - M) + 0.658 * sin(2 * D) + 0.214 * sin(2 * M) - 0.186 * sin(Ms) - 0.114 * sin(2 * rad * (93.272 + 13.229350 * d)));
+  return ((moonLon - sunLon) % (2 * PI) + 2 * PI) % (2 * PI);
+}
+function nearestFull(t) {
+  let d = toDays(t);
+  for (let i = 0; i < 8; i++) {
+    let gap = PI - elongation(d); /* -PI..PI: how far from opposition */
+    d += gap / (2 * PI) * SYN;
+  }
+  return new Date((d + J2000 - J1970 + 0.5) * dayMs);
+}
+function seasonName(t) {
+  const F = nearestFull(t), near = (a, b) => Math.abs(a - b) < 3 * dayMs;
+  const harvest = nearestFull(new Date(F.getFullYear(), 8, 22, 12)); /* nearest the autumn equinox */
+  const hunter = nearestFull(new Date(harvest.valueOf() + SYN * dayMs));
+  if (near(F, harvest)) return 'Harvest Moon';
+  if (near(F, hunter)) return "Hunter's Moon";
+  const prev = nearestFull(new Date(F.valueOf() - SYN * dayMs));
+  if (prev.getMonth() === F.getMonth() && prev.getFullYear() === F.getFullYear()) return 'Blue Moon';
+  return MONTH_MOONS[F.getMonth()];
+}
+const COMPASS8 = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+const MOON_INFO = {
+  'Wolf Moon': ['Named after wolves heard howling in the depths of midwinter.', 'Moon after Yule, Old Moon, Ice Moon'],
+  'Snow Moon': ['February is often the snowiest month in North America.', 'Hunger Moon, from the time when winter food stores ran low'],
+  'Worm Moon': ['Earthworms return to the surface as the ground thaws, an early sign of spring.', 'Crow Moon, Sap Moon, Lenten Moon'],
+  'Pink Moon': ['Named after pink phlox, one of the first wild flowers of spring. The moon itself isn\'t pink.', 'Sprouting Grass Moon, Egg Moon, Fish Moon, Paschal Moon (it often sets the date of Easter)'],
+  'Flower Moon': ['Flowers are in full bloom in May.', 'Milk Moon, Corn Planting Moon, Hare Moon'],
+  'Strawberry Moon': ['Wild strawberries ripen and are ready to pick.', 'Rose Moon, Mead Moon, Hot Moon'],
+  'Buck Moon': ['Young male deer grow their new antlers around this time.', 'Thunder Moon, Hay Moon'],
+  'Sturgeon Moon': ['Sturgeon were easy to catch in North American lakes in late summer.', 'Green Corn Moon, Grain Moon, Barley Moon'],
+  'Corn Moon': ['Corn was gathered around this time. This name is used for September when the Harvest Moon falls in October.', 'Barley Moon, Fruit Moon'],
+  'Harvest Moon': ['The full moon nearest the autumn equinox. It rises soon after sunset several nights in a row, giving farmers extra light to bring the crops in. Usually in September, but about every three years in October.', 'Corn Moon, Barley Moon'],
+  "Hunter's Moon": ['The full moon after the Harvest Moon, when people hunted and preserved meat by its light to prepare for winter.', 'Blood Moon, Sanguine Moon (not the same as an eclipse "blood moon")'],
+  'Beaver Moon': ['Beavers are busy building their lodges before winter, and it was traditionally the time to set traps.', 'Frost Moon, Frosty Moon'],
+  'Cold Moon': ['Winter sets in and the nights are at their longest.', 'Long Nights Moon, Moon before Yule, Oak Moon'],
+  'Blue Moon': ['A second full moon in the same calendar month, which happens every two to three years. It isn\'t actually blue.', 'An older meaning is the third of four full moons in one season']
+};
+function fullMoonsOfYear(y) {
+  const out = [];
+  let F = nearestFull(new Date(y, 0, 1, 12));
+  if (F.getFullYear() < y) F = nearestFull(new Date(F.valueOf() + SYN * dayMs));
+  while (F.getFullYear() === y) { out.push(F); F = nearestFull(new Date(F.valueOf() + SYN * dayMs)); }
+  return out;
+}
+/* ---------- Sky events ---------- */
+const SUPER_KM = 362500; /* full moons closer than this count as supermoons (matches Fred Espenak's list) */
+const dayKey = d => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+function nearestNew(t) {
+  let d = toDays(t);
+  for (let i = 0; i < 8; i++) { let g = elongation(d); if (g > PI) g -= 2 * PI; d -= g / (2 * PI) * SYN; }
+  return new Date((d + J2000 - J1970 + 0.5) * dayMs);
+}
+/* Eclipses seen from the UK, from timeanddate.com's UK list. Times are worked out here from the full or new moon. */
+const ECLIPSES = [
+  ['2027-02-20', 'lunar', 'penumbral'], ['2027-08-02', 'solar', 'total'], ['2027-08-17', 'lunar', 'penumbral'],
+  ['2028-01-12', 'lunar', 'partial'], ['2028-01-26', 'solar', 'annular'], ['2028-07-06', 'lunar', 'partial'],
+  ['2028-12-31', 'lunar', 'total'], ['2029-06-12', 'solar', 'partial'], ['2029-06-26', 'lunar', 'total'],
+  ['2029-12-20', 'lunar', 'total'], ['2030-06-01', 'solar', 'annular'], ['2030-06-15', 'lunar', 'partial'],
+  ['2030-12-09', 'lunar', 'penumbral'], ['2031-05-07', 'lunar', 'penumbral'], ['2031-10-30', 'lunar', 'penumbral'],
+  ['2032-10-18', 'lunar', 'total'], ['2033-03-30', 'solar', 'total'], ['2033-04-14', 'lunar', 'total'],
+  ['2034-03-20', 'solar', 'total'], ['2034-04-03', 'lunar', 'penumbral'], ['2034-09-28', 'lunar', 'partial'],
+  ['2035-02-22', 'lunar', 'partial'], ['2035-08-19', 'lunar', 'partial']
+].map(([iso, body, kind]) => {
+  const noon = new Date(iso + 'T12:00:00');
+  const peak = body === 'lunar' ? nearestFull(noon) : nearestNew(noon);
+  return { day: new Date(iso + 'T12:00:00'), body, kind, peak };
+});
+const ECLIPSE_TEXT = {
+  penumbral: 'The moon passes through the faint outer edge of Earth\'s shadow. It dims only slightly, so it\'s easy to miss.',
+  partial: 'Part of the moon moves into Earth\'s dark shadow, as if a bite has been taken out of it.',
+  total: 'The whole moon sits in Earth\'s shadow and turns a coppery red, the so-called blood moon.',
+  solar: 'The moon passes in front of part of the sun. From the UK it is a partial eclipse.'
+};
+/* Meteor showers: night of the peak (evening date), typical hourly rate in a dark sky. Royal Observatory Greenwich list. */
+const SHOWERS = [
+  ['Quadrantids', 0, 3, 120, 'A short, sharp peak of bluish meteors. Best in the hours before dawn.'],
+  ['Lyrids', 3, 22, 18, 'Bright, fast meteors, some leaving trails. Dust from Comet Thatcher.'],
+  ['Eta Aquariids', 4, 5, 40, 'Dust from Halley\'s Comet. Low in the sky from the UK, so fewer are seen here. Best before dawn.'],
+  ['Southern Delta Aquariids', 6, 29, 25, 'Faint meteors, low in the south from the UK.'],
+  ['Perseids', 7, 12, 150, 'The summer favourite, with lots of bright meteors. Dust from Comet Swift-Tuttle.'],
+  ['Draconids', 9, 8, 10, 'Usually sparse. Unusually for a shower, best in the evening.'],
+  ['Orionids', 9, 21, 15, 'Fast meteors from Halley\'s Comet. Best after midnight.'],
+  ['Leonids', 10, 17, 15, 'Very fast meteors from Comet Tempel-Tuttle.'],
+  ['Geminids', 11, 13, 120, 'Usually the best shower of the year, with bright, slow meteors. From the asteroid Phaethon.'],
+  ['Ursids', 11, 22, 10, 'A sparse shower just after the winter solstice.']
+];
+function showerNights(from, months) {
+  const out = [], end = new Date(from.valueOf() + months * 30.5 * dayMs);
+  for (let y = from.getFullYear(); y <= end.getFullYear(); y++) for (const [name, m, dd, rate, text] of SHOWERS) {
+    const night = new Date(y, m, dd, 12);
+    if (night >= new Date(from.valueOf() - dayMs) && night <= end) out.push({ name, night, rate, text });
+  }
+  return out.sort((a, b) => a.night - b.night);
+}
+function moonlightVerdict(night) {
+  const t = new Date(night.getFullYear(), night.getMonth(), night.getDate() + 1, 2); /* 2am, the usual best time */
+  const f = moonIllumination(t).fraction, up = moonPosition(t, LAT, LNG).altitude > 0;
+  const pc = Math.round(f * 100);
+  if (!up || f < 0.3) return { pc, good: 2, text: up ? `Dark skies, the moon is only ${pc}% lit` : `Dark skies, the moon has set by 2am` };
+  if (f < 0.65) return { pc, good: 1, text: `Some moonlight, the moon is ${pc}% lit` };
+  return { pc, good: 0, text: `Bright moon (${pc}% lit) will hide the fainter meteors` };
+}
+/* Moon-planet pairings in the next year, at their best dark-sky moment from here */
+const PLANETS = ['Venus', 'Mars', 'Jupiter', 'Saturn'];
+function planetPairings(from, days) {
+  const out = [], step = 2 * 3600e3;
+  for (const name of PLANETS) {
+    const sepAt = t => { const d = toDays(t); return angSep(moonEcliptic(d), planetEcliptic(name, d)) / rad; };
+    let a = sepAt(new Date(from.valueOf() - step)), b = sepAt(from);
+    for (let t = from.valueOf() + step; t < from.valueOf() + days * dayMs; t += step) {
+      const c = sepAt(new Date(t));
+      if (b < a && b <= c && b < 5) {
+        /* find the darkest-sky moment within 14 hours where both are up */
+        let best = null;
+        for (let m = -14 * 60; m <= 14 * 60; m += 10) {
+          const tt = new Date(t - step + m * 60000);
+          if (sunAltitude(tt, LAT, LNG) > -8 * rad) continue;
+          const d = toDays(tt), pa = bodyAltitude(planetEcliptic(name, d), tt, LAT, LNG);
+          const ma = moonPosition(tt, LAT, LNG);
+          if (pa.alt < 6 * rad || ma.altitude < 6 * rad) continue;
+          const sep = sepAt(tt);
+          if (!best || sep < best.sep) best = { time: tt, sep, bearing: ma.bearing, alt: ma.altitude / rad };
+        }
+        if (best && best.sep < 6) out.push({ name, ...best });
+      }
+      a = b; b = c;
+    }
+  }
+  return out.sort((x, y) => x.time - y.time);
+}
+let PAIRINGS = [];
+/* What's special about a given day, for the line under the phase name */
+function dayNotes(shown, il, tNow) {
+  const notes = [], key = dayKey(shown);
+  const F = nearestFull(shown);
+  if (Math.abs(F - shown) < 1.2 * dayMs && moonDistance(F) < SUPER_KM) notes.push('supermoon');
+  if (il.fraction > 0.01 && il.fraction < 0.22) notes.push('earthshine on the dark side');
+  const ec = ECLIPSES.find(e => dayKey(e.peak) === key || dayKey(e.day) === key);
+  if (ec) notes.push(ec.body === 'lunar' ? ec.kind + ' lunar eclipse' : 'partial solar eclipse');
+  const sh = SHOWERS.find(x => x[1] === shown.getMonth() && x[2] === shown.getDate());
+  if (sh) notes.push(sh[0] + ' peak tonight');
+  const pr = PAIRINGS.find(x => dayKey(x.time) === key);
+  if (pr) notes.push('close to ' + pr.name);
+  return notes.slice(0, 2);
+}
+/* Best time to look in the next 24 hours: moon highest while the sky is dark */
+function bestTime(from) {
+  let dark = null, day = null;
+  for (let m = 0; m <= 24 * 60; m += 10) {
+    const t = new Date(from.valueOf() + m * 60000), mp = moonPosition(t, LAT, LNG);
+    if (mp.altitude < 5 * rad) continue;
+    const isDark = sunAltitude(t, LAT, LNG) < -6 * rad;
+    const slot = { t, alt: mp.altitude / rad, bearing: mp.bearing };
+    if (isDark) { if (!dark || slot.alt > dark.alt) dark = slot; }
+    else if (!day || slot.alt > day.alt) day = slot;
+  }
+  return { dark, day };
+}
+
+const NAMES = ['New Moon', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous', 'Full Moon', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent'];
+
+/* Elements */
+const sky = document.getElementById('sky'), hz = document.getElementById('hz');
+const litPath = document.getElementById('lit'), darkside = document.getElementById('darkside'), rim = document.getElementById('rim');
+const elPhase = document.getElementById('phase'), elPc = document.getElementById('lit-pc');
+const elDate = document.getElementById('date'), elSub = document.getElementById('sub');
+const elRise = document.getElementById('rise'), elSet = document.getElementById('set');
+const elRiseD = document.getElementById('rise-d'), elSetD = document.getElementById('set-d');
+const elSeason = document.getElementById('season'), btnCompass = document.getElementById('compass');
+const dirL = document.getElementById('dir-l'), dirR = document.getElementById('dir-r');
+const dirLn = document.getElementById('dir-l-n'), dirRn = document.getElementById('dir-r-n');
+let seasonFor = null, moonBearing = 0, heading = null, compassOn = false, ahead = false;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const PER_DAY = 1 / 182; /* full-width drag = 182 days */
+let timesFor = null, timesCache = null;
+
+let offset = 0; /* days from now; fractional while dragging */
+let horizonAlt = 0, horizonTime = new Date();
+
+const fmtDate = d => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const fmtTime = d => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+/* Tilt of the lit side at the current clock time on a given day, cached for the minute */
+const tiltCache = new Map();
+function tiltOn(i) {
+  const key = i + '|' + Math.floor(Date.now() / 60000);
+  if (!tiltCache.has(key)) {
+    if (tiltCache.size > 600) tiltCache.clear();
+    const tt = new Date(Date.now() + i * dayMs);
+    tiltCache.set(key, moonIllumination(tt).angle - moonPosition(tt, LAT, LNG).parallacticAngle);
+  }
+  return tiltCache.get(key);
+}
+let lastDay = null;
+const fadeEls = [document.querySelector('header'), document.getElementById('date'), document.querySelector('.times')];
+function render() {
+  const t = new Date(Date.now() + offset * dayMs);
+  const dayIndex = Math.round(offset);
+  const shown = new Date(Date.now() + dayIndex * dayMs);
+  /* Phase and size follow the exact moment; tilt and position use whole days, so moving between days doesn't sweep through the hours in between */
+  const il = moonIllumination(t), pos = moonPosition(shown, LAT, LNG);
+  if (lastDay !== dayIndex) {
+    if (lastDay !== null && !reduce) for (const el of fadeEls) { el.classList.remove('fade'); void el.offsetWidth; el.classList.add('fade'); }
+    lastDay = dayIndex;
+  }
+
+  /* Lit shape: drawn bright limb to the right, then rotated to the real bright-limb angle */
+  /* Size follows the moon's real distance: bigger at perigee, smaller at apogee */
+  const R = Math.min(104, 96 * 384400 / moonDistance(t)), f = il.fraction, rx = R * Math.abs(1 - 2 * f), sweep = f < 0.5 ? 0 : 1;
+  const d = `M0,${-R} A${R},${R} 0 0 1 0,${R} A${rx.toFixed(2)},${R} 0 0 ${sweep} 0,${-R}Z`;
+  const a = Math.floor(offset), k = offset - a, ca = tiltOn(a), cb = tiltOn(a + 1);
+  const chi = ca + (((cb - ca) % (2 * PI) + 3 * PI) % (2 * PI) - PI) * k; /* blend the two days' tilt the short way round */
+  const rot = `rotate(${(-(chi / rad + 90)).toFixed(2)})`;
+  litPath.setAttribute('d', d); litPath.setAttribute('transform', rot);
+
+  elPhase.textContent = NAMES[Math.round(il.phase * 8) % 8];
+  if (seasonFor !== dayIndex) { seasonFor = dayIndex; elSeason.textContent = seasonName(shown); }
+  darkside.setAttribute('r', R.toFixed(2)); rim.setAttribute('r', R.toFixed(2));
+  /* Earthshine: the dark side glows faintly around new moon */
+  const glow = f < 0.25 ? Math.min(1, (0.25 - f) / 0.2) : 0;
+  darkside.setAttribute('fill', `rgb(${Math.round(22 + 26 * glow)},${Math.round(40 + 28 * glow)},${Math.round(79 + 30 * glow)})`);
+  const ec = ECLIPSES.find(e => e.body === 'lunar' && e.kind === 'total' && dayKey(e.peak) === dayKey(shown));
+  litPath.setAttribute('fill', ec ? '#c46a4a' : 'var(--moon)');
+  const notes = dayNotes(shown, il, t);
+  elPc.textContent = Math.round(f * 100) + '% illuminated' + (notes.length ? ', ' + notes.join(', ') : '');
+  elDate.textContent = fmtDate(shown);
+
+  const key = dayIndex + '|' + fmtTime(shown);
+  if (timesFor !== key) { timesFor = key; timesCache = moonPass(shown, LAT, LNG); }
+  const day = d => d.toDateString() === shown.toDateString() ? '' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  for (const [el, elD, v] of [[elRise, elRiseD, timesCache.rise], [elSet, elSetD, timesCache.set]]) {
+    el.textContent = v ? fmtTime(v) : 'Not found';
+    elD.textContent = v ? day(v) : '';
+  }
+
+  if (dayIndex === 0) {
+    elSub.textContent = '';
+  } else {
+    elSub.innerHTML = '<button class="today" id="today">' + ic('calendar') + 'Back to today</button>';
+    document.getElementById('today').addEventListener('pointerdown', ev => ev.stopPropagation());
+    document.getElementById('today').addEventListener('click', () => animateTo(0));
+  }
+
+  horizonAlt = pos.altitude / rad;
+  horizonTime = shown;
+  moonBearing = pos.bearing;
+  drawNow(pos);
+  drawHorizon();
+}
+
+/* Today's details, stacked under the moon: location, weather, compass. Fade with the horizon. */
+const elNow = document.getElementById('now-today'), elLoc = document.getElementById('now-loc');
+const elWx = document.getElementById('now-wx'), elCmpT = document.getElementById('cmp-t'), elBest = document.getElementById('now-best');
+let bestCache = { key: '', v: null };
+function drawNow(pos) {
+  const op = Math.max(0, 1 - Math.abs(offset));
+  elNow.hidden = op === 0;
+  elNow.style.opacity = op.toFixed(3);
+  if (op === 0) { drawDir(); return; }
+  const a = Math.round(horizonAlt), dir = COMPASS8[Math.round(moonBearing / 45) % 8];
+  elLoc.textContent = a >= 0
+    ? `${PLACE} at ${fmtTime(horizonTime)}: ${a}° up in the ${dir}`
+    : `${PLACE} at ${fmtTime(horizonTime)}: ${Math.abs(a)}° below the horizon, ${dir}`;
+  const c = SAMPLE_CLOUD;
+  const vis = horizonAlt < 0 ? 'moon is below the horizon' : c < 30 ? 'good visibility' : c < 70 ? 'moon may break through' : 'moon likely hidden';
+  elWx.textContent = `Cloud cover ${c}%, ${vis} (sample data)`;
+  const bk = fmtTime(new Date());
+  if (bestCache.key !== bk) bestCache = { key: bk, v: bestTime(new Date()) };
+  const b = bestCache.v, dirOf = x => COMPASS8[Math.round(x.bearing / 45) % 8];
+  elBest.textContent = b.dark ? `Best time to look: ${fmtTime(b.dark.t)}, ${Math.round(b.dark.alt)}° up in the ${dirOf(b.dark)}`
+    : b.day ? `Up in daylight only: highest at ${fmtTime(b.day.t)} in the ${dirOf(b.day)}` : 'Not well placed in the next 24 hours';
+  btnCompass.hidden = !('DeviceOrientationEvent' in window) || (compassOn && heading !== null);
+  drawDir();
+}
+
+/* Compass arrows (today only): which way to turn the phone to face the moon */
+function drawDir() {
+  const op = Math.max(0, 1 - Math.abs(offset));
+  ahead = false;
+  if (!compassOn || heading === null || op === 0) { dirL.hidden = dirR.hidden = true; if (!compassOn) elCmpT.textContent = ''; return; }
+  const rel = ((moonBearing - heading + 540) % 360) - 180; /* negative: turn left */
+  ahead = Math.abs(rel) <= 10;
+  dirL.hidden = ahead || rel > 0; dirR.hidden = ahead || rel < 0;
+  dirLn.textContent = dirRn.textContent = Math.round(Math.abs(rel)) + '°';
+  dirL.style.opacity = dirR.style.opacity = op.toFixed(3);
+  elCmpT.textContent = ahead ? 'The moon is in front of you' : `Turn ${rel < 0 ? 'left' : 'right'} ${Math.round(Math.abs(rel))}°`;
+}
+function onOrientation(ev) {
+  let h = null;
+  if (typeof ev.webkitCompassHeading === 'number') h = ev.webkitCompassHeading; /* iPhone */
+  else if (ev.absolute && ev.alpha !== null) h = (360 - ev.alpha) % 360; /* Android */
+  if (h === null) return;
+  const firstFix = heading === null;
+  heading = h; drawDir();
+  if (firstFix) btnCompass.hidden = true;
+}
+async function enableCompass() {
+  try {
+    if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+      if (await DeviceOrientationEvent.requestPermission() !== 'granted') throw new Error('denied');
+    }
+    addEventListener('deviceorientationabsolute', onOrientation);
+    addEventListener('deviceorientation', onOrientation);
+    compassOn = true; btnCompass.hidden = true; elCmpT.textContent = 'Finding compass…';
+    setTimeout(() => { if (heading === null) elCmpT.textContent = 'Compass not available here'; }, 2000);
+  } catch (err) { btnCompass.hidden = true; elCmpT.textContent = 'Compass not available here'; }
+}
+btnCompass.addEventListener('pointerdown', ev => ev.stopPropagation());
+btnCompass.addEventListener('click', enableCompass);
+
+function drawHorizon() {
+  const W = hz.clientWidth, H = hz.clientHeight;
+  /* Horizon belongs to today only: fades out as you move a day away */
+  const op = Math.max(0, 1 - Math.abs(offset));
+  hz.style.opacity = op.toFixed(3);
+  if (!W || !H || op === 0) return;
+  const cy = H * 0.44, span = horizonAlt >= 0 ? H - 36 - cy : cy - 36;
+  const y = Math.max(36, Math.min(H - 36, cy + (horizonAlt / 90) * span));
+  hz.innerHTML = `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="rgba(239,233,218,.38)" stroke-width="1"/>`;
+}
+
+/* Snap animation */
+let anim = 0;
+/* settle = finishing a gesture already in motion: quicker, easing out. Otherwise (taps, keys, jumps) a softer ease in and out. */
+function animateTo(target, settle) {
+  cancelAnimationFrame(anim);
+  if (reduce) { offset = target; render(); return; }
+  const from = offset, start = performance.now(), dur = settle ? 320 : 460;
+  const step = now => {
+    const k = Math.min(1, (now - start) / dur), ease = settle ? 1 - (1 - k) ** 3 : k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2;
+    offset = from + (target - from) * ease; render();
+    if (k < 1) anim = requestAnimationFrame(step);
+  };
+  anim = requestAnimationFrame(step);
+}
+
+/* Moon names panel */
+const sheet = document.getElementById('sheet');
+const shName = document.getElementById('sh-name'), shWhen = document.getElementById('sh-when');
+const shMeaning = document.getElementById('sh-meaning'), shAka = document.getElementById('sh-aka');
+const shGo = document.getElementById('sh-go'), shTitle = document.getElementById('sh-title'), shRow = document.getElementById('sh-row');
+let sheetOpen = false, picked = null, stripFrom = 0, stripTo = 0;
+const fmtFull = d => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + fmtTime(d);
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+function showMoon(F) {
+  picked = F;
+  const name = seasonName(F), info = MOON_INFO[name] || ['', ''];
+  shName.textContent = name;
+  const past = F.valueOf() < Date.now();
+  shWhen.textContent = (past ? 'Was full on ' : 'Full on ') + fmtFull(F);
+  shMeaning.textContent = info[0];
+  shAka.innerHTML = info[1] ? '<b>Also called</b> ' + esc(info[1]) : '';
+  const shownDay = Math.round(offset), fDay = Math.round((F.valueOf() - Date.now()) / dayMs);
+  shGo.hidden = shownDay === fDay;
+  for (const c of shRow.querySelectorAll('.chip')) c.setAttribute('aria-pressed', String(+c.dataset.t === F.valueOf()));
+}
+/* One continuous strip of full moons across years. Starts a few years either side and loads more near either end. */
+const STRIP_PAD = 3, STRIP_MIN = 1900, STRIP_MAX = 2100;
+const yearHTML = y => `<span class="ymark" aria-hidden="true">${y}</span>` + fullMoonsOfYear(y).map(F =>
+  `<button class="chip" data-t="${F.valueOf()}" data-y="${y}" aria-pressed="false"><span class="dot"></span><span class="nm">${esc(seasonName(F))}</span><span class="dt">${esc(F.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}</span></button>`).join('');
+const yearsHTML = (a, b) => { let h = ''; for (let y = a; y <= b; y++) h += yearHTML(y); return h; };
+function centreChip(c, smooth) {
+  const left = c.offsetLeft - shRow.offsetLeft - (shRow.clientWidth - c.offsetWidth) / 2;
+  shRow.scrollTo({ left, behavior: smooth && !reduce ? 'smooth' : 'auto' });
+}
+/* Title follows the year of the tab in the middle of the strip */
+function stripTitle() {
+  const mid = shRow.scrollLeft + shRow.clientWidth / 2 + shRow.offsetLeft;
+  let y = stripFrom;
+  for (const c of shRow.children) { if (c.offsetLeft > mid) break; if (c.dataset.y) y = +c.dataset.y; }
+  shTitle.textContent = `Full moons of ${y}`;
+}
+/* Add more years when close to either end; when adding to the start, keep the view where it was */
+function extendStrip() {
+  const room = shRow.clientWidth * 2;
+  if (shRow.scrollLeft < room && stripFrom > STRIP_MIN) {
+    const a = Math.max(STRIP_MIN, stripFrom - STRIP_PAD), w = shRow.scrollWidth, x = shRow.scrollLeft;
+    shRow.insertAdjacentHTML('afterbegin', yearsHTML(a, stripFrom - 1));
+    stripFrom = a;
+    shRow.scrollLeft = x + shRow.scrollWidth - w;
+  }
+  if (shRow.scrollWidth - shRow.scrollLeft - shRow.clientWidth < room && stripTo < STRIP_MAX) {
+    const b = Math.min(STRIP_MAX, stripTo + STRIP_PAD);
+    shRow.insertAdjacentHTML('beforeend', yearsHTML(stripTo + 1, b));
+    stripTo = b;
+  }
+}
+let stripTick = 0, stripIdle = 0;
+shRow.addEventListener('scroll', () => {
+  if (!stripTick) stripTick = requestAnimationFrame(() => { stripTick = 0; stripTitle(); });
+  clearTimeout(stripIdle);
+  stripIdle = setTimeout(extendStrip, 180); /* wait until scrolling settles, so momentum isn't interrupted */
+}, { passive: true });
+function openSheet() {
+  const shown = new Date(Date.now() + Math.round(offset) * dayMs);
+  const cur = nearestFull(shown), y = cur.getFullYear();
+  openPanel(sheet, elSeason);
+  stripFrom = y - STRIP_PAD; stripTo = y + STRIP_PAD;
+  shRow.innerHTML = yearsHTML(stripFrom, stripTo);
+  const chip = [...shRow.querySelectorAll('.chip')].find(c => Math.abs(+c.dataset.t - cur) < dayMs);
+  showMoon(chip ? new Date(+chip.dataset.t) : cur);
+  if (chip) centreChip(chip, false);
+  stripTitle();
+  document.getElementById('sh-close').focus();
+}
+let openEl = null, returnFocus = null;
+function openPanel(el, from) {
+  if (openEl) openEl.classList.remove('on'), openEl.setAttribute('aria-hidden', 'true');
+  openEl = el; returnFocus = from; sheetOpen = true;
+  document.body.classList.add('open'); el.classList.add('on'); el.setAttribute('aria-hidden', 'false');
+  el.scrollTop = 0;
+}
+function closeSheet() {
+  if (!openEl) return;
+  document.body.classList.remove('open'); openEl.classList.remove('on'); openEl.setAttribute('aria-hidden', 'true');
+  openEl = null; sheetOpen = false;
+  if (returnFocus) returnFocus.focus({ focusVisible: false });
+}
+elSeason.addEventListener('pointerdown', ev => ev.stopPropagation());
+elSeason.addEventListener('click', openSheet);
+document.getElementById('sh-close').addEventListener('click', closeSheet);
+document.getElementById('veil').addEventListener('click', closeSheet);
+shRow.addEventListener('click', ev => {
+  const c = ev.target.closest('.chip'); if (!c) return;
+  showMoon(new Date(+c.dataset.t));
+  centreChip(c, true);
+});
+shGo.addEventListener('click', () => {
+  if (!picked) return;
+  const target = Math.round((picked.valueOf() - Date.now()) / dayMs);
+  closeSheet(); animateTo(target);
+});
+
+/* Eclipses, meteors and planets panels */
+const esheet = document.getElementById('esheet'), esTitle = document.getElementById('es-title');
+const esIntro = document.getElementById('es-intro'), esWarn = document.getElementById('es-warn');
+const esList = document.getElementById('es-list'), esFoot = document.getElementById('es-foot');
+const fmtLong = d => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+const cap = w => w[0].toUpperCase() + w.slice(1);
+const item = (day, date, title, extra, isNext) =>
+  `<button class="ev${isNext ? ' next' : ''}" data-day="${day.valueOf()}"><span class="ed">${esc(date)}</span><span class="et">${esc(title)}</span><span class="ex">${esc(extra)}</span></button>`;
+function eclipseItems() {
+  const now = Date.now(); let first = true;
+  return ECLIPSES.filter(e => e.peak.valueOf() > now - dayMs).map(e => {
+    let extra;
+    if (e.body === 'lunar') {
+      const mp = moonPosition(e.peak, LAT, LNG), a = Math.round(mp.altitude / rad);
+      extra = ECLIPSE_TEXT[e.kind] + ' ' + (a > 0 ? `At its peak, around ${fmtTime(e.peak)}, the moon is ${a}° up in the ${COMPASS8[Math.round(mp.bearing / 45) % 8]}.` : `The moon is below the horizon at the peak (around ${fmtTime(e.peak)}), so you'll only catch the start or end, if any.`);
+    } else {
+      const sa = Math.round(sunAltitude(e.peak, LAT, LNG) / rad);
+      extra = ECLIPSE_TEXT.solar + (e.kind !== 'partial' ? ` Elsewhere in the world it is ${e.kind === 'total' ? 'a total' : 'an annular'} eclipse.` : '') + (sa > 0 ? ` Around ${fmtTime(e.peak)}, with the sun ${sa}° up.` : '');
+    }
+    const title = e.body === 'lunar' ? cap(e.kind) + ' lunar eclipse' : 'Solar eclipse';
+    const html = item(e.peak, fmtLong(e.day), title, extra, first); first = false; return html;
+  }).join('');
+}
+function meteorItems() {
+  let first = true;
+  return showerNights(new Date(), 12).map(x => {
+    const v = moonlightVerdict(x.night), n2 = new Date(x.night.valueOf() + dayMs);
+    const date = `Night of ${x.night.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} to ${n2.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    const html = item(x.night, date, `${x.name}, up to ${x.rate} an hour`, `${x.text} ${v.text}.`, first); first = false; return html;
+  }).join('');
+}
+function planetItems() {
+  if (!PAIRINGS.length) PAIRINGS = planetPairings(new Date(), 365);
+  let first = true;
+  return PAIRINGS.map(p => {
+    const when = p.time.getHours() >= 12 ? 'Evening' : 'Before dawn';
+    const extra = `${when}, around ${fmtTime(p.time)}: about ${p.sep < 1 ? 'less than 1' : Math.round(p.sep)}° apart, ${Math.round(p.alt)}° up in the ${COMPASS8[Math.round(p.bearing / 45) % 8]}.`;
+    const html = item(p.time, fmtLong(p.time), `The moon and ${p.name}`, extra, first); first = false; return html;
+  }).join('') || '<p class="intro">No close pairings in dark skies in the next year.</p>';
+}
+const PANELS = {
+  eclipses: { title: 'Eclipses', intro: 'Eclipses that can be seen, at least in part, from the UK. A lunar eclipse happens at full moon when the moon passes through Earth\'s shadow. A solar eclipse happens at new moon when the moon passes in front of the sun.', warn: 'Never look directly at the sun during a solar eclipse, even when most of it is covered. Use proper eclipse glasses or a pinhole viewer.', list: eclipseItems, foot: 'Eclipse dates from timeanddate.com. Peak times are worked out here from the full or new moon, so treat them as approximate.' },
+  meteors: { title: 'Meteor showers', intro: 'Meteors are specks of comet or asteroid dust burning up in the atmosphere. The moon matters most: a bright moon hides all but the brightest. Rates are for a perfectly dark sky; from Lewisham expect far fewer.', list: meteorItems, foot: 'Peak dates and rates from the Royal Observatory Greenwich. Peaks can shift by a day from year to year.' },
+  planets: { title: 'Moon and planets', intro: 'The moon passes each planet about once a month. These are the close pairings in the next 12 months that you can see from Lewisham, at their best moment in a dark sky.', list: planetItems, foot: 'Planet positions are worked out here from NASA JPL\'s approximate orbital elements, accurate to a fraction of a degree. Mercury is left out because it\'s rarely easy to see.' }
+};
+PANELS.satellites = { title: 'Satellites', intro: 'The International Space Station, the Chinese space station Tiangong and other bright satellites are easy to see with the naked eye: a steady point of light gliding across the sky for a few minutes, usually just after dusk or before dawn.', list: () => '<p class="intro">Their passes will appear here once the app is hosted online. Satellite orbits change from day to day, so the app needs to fetch fresh orbit data from CelesTrak, which this preview page can\'t do.</p>', foot: 'Orbit data: CelesTrak (free). Pass predictions: satellite.js.' };
+const esTabs = document.getElementById('es-tabs');
+function showTab(kind) {
+  const P = PANELS[kind];
+  esIntro.textContent = P.intro; esFoot.textContent = P.foot;
+  esWarn.innerHTML = P.warn ? `<p class="warn">${esc(P.warn)}</p>` : '';
+  esList.innerHTML = P.list();
+  for (const t of esTabs.children) t.setAttribute('aria-selected', String(t.dataset.panel === kind));
+  esheet.scrollTop = 0;
+}
+let lastTab = 'eclipses';
+function openEvents(from) {
+  showTab(lastTab);
+  openPanel(esheet, from);
+  document.getElementById('es-close').focus();
+}
+esTabs.addEventListener('click', ev => { const t = ev.target.closest('.tab'); if (t) { lastTab = t.dataset.panel; showTab(lastTab); } });
+const skyBtn = document.getElementById('skybtn');
+skyBtn.addEventListener('pointerdown', ev => ev.stopPropagation());
+skyBtn.addEventListener('click', () => openEvents(skyBtn));
+document.getElementById('es-close').addEventListener('click', closeSheet);
+esList.addEventListener('click', ev => {
+  const c = ev.target.closest('.ev'); if (!c) return;
+  const target = Math.round((+c.dataset.day - Date.now()) / dayMs);
+  closeSheet(); animateTo(target);
+});
+
+/* Gestures: a quick flick = exactly one day; a slow drag scrubs several days, then settles.
+   The first STEP_PX of a drag moves at most one day; beyond that it scrubs. */
+const STEP_PX = 56;
+let dragging = false, x0 = 0, off0 = 0, t0 = 0;
+sky.addEventListener('pointerdown', ev => {
+  dragging = true; x0 = ev.clientX; off0 = Math.round(offset); t0 = performance.now();
+  cancelAnimationFrame(anim); sky.setPointerCapture(ev.pointerId); sky.classList.add('drag');
+});
+sky.addEventListener('pointermove', ev => {
+  if (!dragging) return;
+  const dd = x0 - ev.clientX, m = Math.abs(dd);
+  offset = off0 + Math.sign(dd) * (m <= STEP_PX ? m / STEP_PX : 1 + (m - STEP_PX) / (sky.clientWidth * PER_DAY));
+  render();
+});
+const end = ev => {
+  if (!dragging) return;
+  dragging = false; sky.classList.remove('drag');
+  const dx = ev.clientX - x0, quick = performance.now() - t0 < 280;
+  if (quick && Math.abs(dx) > 24 && Math.abs(dx) < sky.clientWidth * 0.35) animateTo(off0 + (dx < 0 ? 1 : -1), true);
+  else animateTo(Math.round(offset), true);
+};
+sky.addEventListener('pointerup', end);
+sky.addEventListener('pointercancel', end);
+
+/* Trackpad or mouse wheel: continuous scrub, settles on the nearest day when it stops */
+let wheelTimer = 0;
+sky.addEventListener('wheel', ev => {
+  ev.preventDefault();
+  const d = Math.abs(ev.deltaX) > Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY;
+  cancelAnimationFrame(anim);
+  offset += d / (sky.clientWidth * PER_DAY);
+  render();
+  clearTimeout(wheelTimer);
+  wheelTimer = setTimeout(() => animateTo(Math.round(offset), true), 160);
+}, { passive: false });
+
+
+for (const [id, dir] of [['prev', -1], ['next', 1]]) {
+  const b = document.getElementById(id);
+  b.addEventListener('pointerdown', ev => ev.stopPropagation());
+  b.addEventListener('click', () => animateTo(Math.round(offset) + dir));
+}
+addEventListener('keydown', ev => {
+  if (sheetOpen) { if (ev.key === 'Escape') closeSheet(); return; }
+  if (ev.key === 'ArrowLeft') animateTo(Math.round(offset) - 1);
+  if (ev.key === 'ArrowRight') animateTo(Math.round(offset) + 1);
+});
+
+const ro = new ResizeObserver(drawHorizon); ro.observe(hz);
+setInterval(() => { if (!dragging) render(); }, 60000);
+render();
+setTimeout(() => { PAIRINGS = planetPairings(new Date(), 365); timesFor = null; render(); }, 50);
+}
+</script>
+</body>
+</html>
