@@ -41,7 +41,7 @@ h1{font-weight:500;font-size:clamp(34px,8vw,48px);line-height:1.05;margin:0;text
 .t{text-align:center;white-space:nowrap}
 .t .k{display:block;font-family:var(--sans);color:var(--dim);font-size:12px;line-height:1.5}
 .t .v{display:block;font-size:22px;line-height:1.1;font-variant-numeric:lining-nums}
-.t .d{display:block;font-style:italic;color:var(--dim);font-size:13px;min-height:1.25em}
+.t .d{display:block;font-style:italic;color:var(--dim);font-size:13px;line-height:1.3;min-height:1.3em}
 button{font:inherit;color:var(--ink);background:none;border:0;cursor:pointer;pointer-events:auto}
 button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radius:6px}
 .today{font-family:var(--sans);font-size:13px;color:var(--ink);padding:2px 2px 1px;min-height:36px}
@@ -147,6 +147,13 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
 .thr .h{color:rgba(239,233,218,.72);font-size:14px}.thr .l{font-size:15px;font-weight:500}.thr .c{text-align:right;color:rgba(239,233,218,.72);font-size:14px}
 .thr.cur{background:rgba(239,233,218,.06)}
 #td-body[hidden],#td-msg[hidden]{display:none}
+/* Opening sequence: the sky first, then the moon's glow builds while its phase runs from a week ago to tonight,
+   then the rest of the screen builds in. Plays once on opening; a tap, swipe or key skips it; off with Reduce Motion. */
+.stage{transition:opacity 900ms ease-out,transform 1300ms cubic-bezier(.2,.7,.2,1)}
+.intro-moon .stage{opacity:0;transform:translate(-50%,-50%) scale(.93)}
+.ib{transition:opacity 520ms ease-out,transform 620ms cubic-bezier(.2,.7,.2,1);transition-delay:var(--d,0ms)}
+.intro-ui .ib{opacity:0;transform:translateY(8px)}
+.intro-skip .stage,.intro-skip .ib{transition:none}
 @media(max-width:600px){.nav{display:none}}
 .fade{animation:fadein .3s ease-out}
 @keyframes fadein{from{opacity:.25}}
@@ -154,6 +161,7 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
 </style>
 </head>
 <body>
+<script>if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.body.classList.add('intro-moon', 'intro-ui');</script>
 <main class="sky" id="sky" aria-label="Moon phase viewer. Swipe left or right, or use the arrow keys, to change the date.">
   <div class="stage">
   <svg class="moon" viewBox="-110 -110 220 220" aria-hidden="true">
@@ -172,24 +180,24 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
   <svg id="hz" aria-hidden="true"></svg>
 
   <header>
-    <button class="season-btn" id="season" aria-haspopup="dialog" aria-controls="sheet"></button>
-    <h1 id="phase">Moon</h1>
-    <div class="lit" id="lit-pc"></div>
+    <button class="season-btn ib" style="--d:0ms" id="season" aria-haspopup="dialog" aria-controls="sheet"></button>
+    <h1 class="ib" style="--d:70ms" id="phase">Moon</h1>
+    <div class="lit ib" style="--d:140ms" id="lit-pc"></div>
   </header>
 
   <div class="dir l" id="dir-l" hidden aria-live="polite"><span class="c" data-ic="left"></span><span class="n" id="dir-l-n"></span></div>
   <div class="dir r" id="dir-r" hidden aria-live="polite"><span class="c" data-ic="right"></span><span class="n" id="dir-r-n"></span></div>
 
-  <button class="nav prev" id="prev" aria-label="Previous day"><span data-ic="left"></span></button>
-  <button class="nav next" id="next" aria-label="Next day"><span data-ic="right"></span></button>
+  <button class="nav prev ib" style="--d:460ms" id="prev" aria-label="Previous day"><span data-ic="left"></span></button>
+  <button class="nav next ib" style="--d:460ms" id="next" aria-label="Next day"><span data-ic="right"></span></button>
 
   <div class="below">
-    <div class="date" id="date"></div>
-    <div class="times">
+    <div class="date ib" style="--d:210ms" id="date"></div>
+    <div class="times ib" style="--d:280ms">
       <div class="t"><span class="k">Moonrise</span><span class="v" id="rise"></span><span class="d" id="rise-d"></span></div>
       <div class="t"><span class="k">Moonset</span><span class="v" id="set"></span><span class="d" id="set-d"></span></div>
     </div>
-    <div class="now">
+    <div class="now ib" style="--d:360ms">
       <div class="box" id="now-today">
         <div><span data-ic="pin"></span><span id="now-loc"></span></div>
         <div><span data-ic="clock"></span><span id="now-best"></span></div>
@@ -199,7 +207,7 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
       <div id="sub"></div>
     </div>
   </div>
-  <div class="dock">
+  <div class="dock ib" style="--d:460ms">
     <button class="skybtn" id="skybtn" aria-haspopup="dialog" aria-controls="esheet"><span data-ic="sky"></span><span class="lb">Sky events</span></button>
     <button class="skybtn" id="tidebtn" aria-haspopup="dialog" aria-controls="tsheet"><span data-ic="tide"></span><span class="lb">Tide events</span></button>
   </div>
@@ -570,6 +578,7 @@ const PER_DAY = 1 / 182; /* full-width drag = 182 days */
 let timesFor = null, timesCache = null;
 
 let offset = 0; /* days from now; fractional while dragging */
+let introOn = document.body.classList.contains('intro-moon');
 let horizonAlt = 0, horizonTime = new Date(), moonR = 96;
 
 const fmtDate = d => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -595,7 +604,7 @@ function render() {
   /* Phase and size follow the exact moment; tilt and position use whole days, so moving between days doesn't sweep through the hours in between */
   const il = moonIllumination(t), pos = moonPosition(shown, LAT, LNG);
   if (lastDay !== dayIndex) {
-    if (lastDay !== null && !reduce) for (const el of fadeEls) { el.classList.remove('fade'); void el.offsetWidth; el.classList.add('fade'); }
+    if (lastDay !== null && !reduce && !introOn) for (const el of fadeEls) { el.classList.remove('fade'); void el.offsetWidth; el.classList.add('fade'); }
     lastDay = dayIndex;
   }
 
@@ -1325,10 +1334,41 @@ async function refreshCloud() {
   wxBusy = false;
 }
 
+/* Opening sequence */
+function playIntro() {
+  if (!introOn) return;
+  const body = document.body, FROM = -7, DUR = 1250, UI_AT = 850, start = performance.now();
+  let raf = 0, uiTimer = 0, done = false;
+  const ease = k => 1 - Math.pow(1 - k, 3);
+  const finish = skip => {
+    if (done) return; done = true;
+    cancelAnimationFrame(raf); clearTimeout(uiTimer);
+    if (skip) body.classList.add('intro-skip');
+    introOn = false; offset = 0; render();
+    body.classList.remove('intro-moon', 'intro-ui');
+    if (skip) requestAnimationFrame(() => requestAnimationFrame(() => body.classList.remove('intro-skip')));
+    removeEventListener('pointerdown', skipIt, true); removeEventListener('keydown', skipIt, true); removeEventListener('wheel', skipIt, true);
+  };
+  const skipIt = () => finish(true);
+  addEventListener('pointerdown', skipIt, true); addEventListener('keydown', skipIt, true); addEventListener('wheel', skipIt, true);
+  offset = FROM; render();
+  requestAnimationFrame(() => body.classList.remove('intro-moon'));
+  const step = now => {
+    const k = Math.min(1, (now - start) / DUR);
+    offset = FROM * (1 - ease(k)); render();
+    if (k < 1) raf = requestAnimationFrame(step); else { offset = 0; render(); }
+  };
+  raf = requestAnimationFrame(step);
+  /* Build the text in once the sweep is nearly home and the fonts are ready (but never wait more than a moment) */
+  const fonts = document.fonts ? Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 700))]) : Promise.resolve();
+  uiTimer = setTimeout(() => fonts.then(() => { if (done) return; body.classList.remove('intro-ui'); setTimeout(() => finish(false), 1100); }), UI_AT);
+}
+
 const ro = new ResizeObserver(drawHorizon); ro.observe(hz);
 setInterval(() => { if (!dragging) render(); refreshCloud(); if (openEl === tsheet) { renderTides(); refreshTides(); } }, 60000);
 refreshCloud();
 render();
+playIntro();
 setTimeout(() => { PAIRINGS = planetPairings(new Date(), 365); timesFor = null; render(); }, 50);
 }
 </script>
