@@ -109,6 +109,35 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
 .ev .ed{display:block;font-family:var(--sans);font-size:12.5px;color:rgba(239,233,218,.72)}
 .ev .et{display:block;font-size:18px;line-height:1.25}
 .ev .ex{display:block;font-family:var(--sans);font-size:13.5px;color:rgba(239,233,218,.72);line-height:1.5;margin-top:3px}
+/* Tides panel */
+.tplace{font-family:var(--sans);font-size:14px;color:rgba(239,233,218,.72);margin:14px 0 2px}
+.thero{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:2px 0 4px}
+.tlv{font-weight:500;font-size:clamp(48px,13vw,60px);line-height:1;font-variant-numeric:lining-nums}
+.tlv.d{font-size:clamp(30px,8vw,36px);line-height:1.1}
+.ttr{display:flex;flex-direction:column;align-items:flex-end;text-align:right;padding-bottom:4px}
+.ttr1{font-size:22px;font-weight:500;line-height:1.15}
+.ttr2{font-family:var(--sans);font-size:13.5px;color:rgba(239,233,218,.72)}
+#td-curve{display:block;width:calc(100% + 2 * clamp(18px,5vw,32px));margin:6px calc(-1 * clamp(18px,5vw,32px)) 0;height:auto}
+.tcols{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 16px}
+.tc{font-family:var(--sans)}
+.tc .tt{display:block;font-size:15px;font-weight:500;font-variant-numeric:tabular-nums}
+.tc .tk{display:block;font-size:13px;color:rgba(239,233,218,.72)}
+.tc:last-child:not(:first-child){text-align:right}
+.tbox{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 12px;padding:12px 14px;border-radius:12px;background:#060D1F;font-family:var(--sans)}
+.tbox .bk,.tbox .bs{font-size:12.5px;color:rgba(239,233,218,.72)}
+.tbox .bv{font-size:16px;font-weight:500;font-variant-numeric:tabular-nums}
+.tbox>div:last-child{text-align:right}
+.tspring{font-family:var(--sans);font-size:14px;line-height:1.5;margin:14px 0 0}
+.tspring b{font-weight:500}
+.thead{display:flex;justify-content:space-between;align-items:center;margin:20px 0 8px}
+.thead h3{font-weight:500;font-size:clamp(22px,6vw,26px);margin:0}
+.pg{display:flex;gap:4px}.pg button{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:#060D1F;color:rgba(239,233,218,.72)}
+.pg button:disabled{opacity:.35}.pg .i{width:22px;height:22px}
+.thr{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:baseline;padding:10px 12px;border-top:1px solid rgba(239,233,218,.16);font-family:var(--sans);font-variant-numeric:tabular-nums}
+.thr:first-child{border-top:0}
+.thr .h{color:rgba(239,233,218,.72);font-size:14px}.thr .l{font-size:15px;font-weight:500}.thr .c{text-align:right;color:rgba(239,233,218,.72);font-size:14px}
+.thr.cur{background:rgba(239,233,218,.06)}
+#td-body[hidden],#td-msg[hidden]{display:none}
 @media(max-width:600px){.nav{display:none}}
 .fade{animation:fadein .3s ease-out}
 @keyframes fadein{from{opacity:.25}}
@@ -183,7 +212,19 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
 <section class="sheet" id="tsheet" role="dialog" aria-modal="true" aria-labelledby="ts-title" aria-hidden="true">
   <div class="grab"></div>
   <div class="sheet-top"><h2 id="ts-title">Tide events</h2><button class="close" id="ts-close"><span data-ic="close"></span>Close</button></div>
-  <p class="intro" style="margin-top:16px">Coming soon: tide times for where you are, in a companion tide app.</p>
+  <p class="intro" id="td-msg" style="margin-top:16px">Finding the nearest tide gauge…</p>
+  <div id="td-body" hidden>
+    <p class="tplace" id="td-place"></p>
+    <div class="thero"><div class="tlv" id="td-lv"></div><div class="ttr"><span class="ttr1" id="td-tr1"></span><span class="ttr2" id="td-tr2"></span></div></div>
+    <svg id="td-curve" viewBox="0 0 360 120" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div class="tcols" id="td-cols"></div>
+    <div class="tbox" id="td-box"></div>
+    <p class="tspring" id="td-spring"></p>
+    <div class="thead"><h3>Level each hour</h3><div class="pg"><button id="td-up" aria-label="Earlier hours"><span data-ic="left"></span></button><button id="td-dn" aria-label="Later hours"><span data-ic="right"></span></button></div></div>
+    <div class="evs" id="td-hours"></div>
+    <p class="origin">Heights are in metres above chart datum, the zero used in tide tables. Times marked ~ are forecasts, worked out from the last 30 days of readings at this gauge, and are usually within 15 to 20 minutes. Storms and river flow can move them. Not for navigation.</p>
+    <p class="origin credits">This uses Environment Agency tide gauge data from the <a href="https://environment.data.gov.uk/flood-monitoring/doc/tidegauge" target="_blank" rel="noopener">real-time data API (Beta)</a>.</p>
+  </div>
 </section>
 <section class="sheet" id="esheet" role="dialog" aria-modal="true" aria-labelledby="es-title" aria-hidden="true">
   <div class="grab"></div>
@@ -939,7 +980,7 @@ skyBtn.addEventListener('pointerdown', ev => ev.stopPropagation());
 skyBtn.addEventListener('click', () => openEvents(skyBtn));
 const tideBtn = document.getElementById('tidebtn'), tsheet = document.getElementById('tsheet');
 tideBtn.addEventListener('pointerdown', ev => ev.stopPropagation());
-tideBtn.addEventListener('click', () => { openPanel(tsheet, tideBtn); document.getElementById('ts-close').focus(); });
+tideBtn.addEventListener('click', () => { openTides(); document.getElementById('ts-close').focus(); });
 document.getElementById('ts-close').addEventListener('click', closeSheet);
 document.getElementById('es-close').addEventListener('click', closeSheet);
 esList.addEventListener('click', ev => {
@@ -947,6 +988,232 @@ esList.addEventListener('click', ev => {
   const target = Math.round((+c.dataset.day - Date.now()) / dayMs);
   closeSheet(); animateTo(target);
 });
+
+/* Tides. Readings from the Environment Agency's tide gauges (Open Government Licence), every 15 minutes, no key needed.
+   Forecasts: the tide's regular rhythms (the moon's and sun's pulls, plus the shapes rivers and shallow water add) are fitted
+   to the last 30 days of readings by least squares, the same method official tide tables use with far more data.
+   Heights are above chart datum. The national tide gauges report against it directly; Tower Pier reports against
+   Ordnance Datum, and chart datum there is 3.20 m below it. [name, lat, lng, measure, add to get chart datum] */
+const TIDE_STATIONS = [["Aberdeen",57.1441,-2.0801,"E70724-level-tidal_level-Mean-15_min-m",0],["Avonmouth Portbury",51.5029,-2.6988,"E72624-level-tidal_level-Mean-15_min-m",0],["Bangor",54.6652,-5.6704,"E73824-level-tidal_level-Mean-15_min-m",0],["Barmouth",52.7193,-4.045,"E73224-level-tidal_level-Mean-15_min-m",0],["Bournemouth",50.7143,-1.8749,"E71924-level-tidal_level-Mean-15_min-m",0],["Cromer",52.9342,1.3016,"E71224-level-tidal_level-Mean-15_min-m",0],["Dover",51.1144,1.3225,"E71624-level-tidal_level-Mean-15_min-m",0],["Fishguard",52.0132,-4.9837,"E73124-level-tidal_level-Mean-15_min-m",0],["Harwich",51.948,1.2921,"E71424-level-tidal_level-Mean-15_min-m",0],["Heysham",54.0318,-2.9203,"E73424-level-tidal_level-Mean-15_min-m",0],["Hinkley Point",51.2106,-3.1313,"E72524-level-tidal_level-Mean-15_min-m",0],["Holyhead",53.3139,-4.6204,"E70524-level-tidal_level-Mean-15_min-m",0],["Ilfracombe",51.2111,-4.1124,"E72424-level-tidal_level-Mean-15_min-m",0],["Immingham",53.6304,-0.1875,"E71124-level-tidal_level-Mean-15_min-m",0],["Jersey",49.1833,-2.1167,"E70224-level-tidal_level-Mean-15_min-m",0],["Kinlochbervie",58.4567,-5.0502,"E70324-level-tidal_level-Mean-15_min-m",0],["Leith",55.9898,-3.1817,"E70824-level-tidal_level-Mean-15_min-m",0],["Lerwick",60.154,-1.1403,"E74424-level-tidal_level-Mean-15_min-m",0],["Liverpool",53.4497,-3.0181,"E70124-level-tidal_level-Mean-15_min-m",0],["Llandudno",53.3316,-3.8252,"E73324-level-tidal_level-Mean-15_min-m",0],["Lowestoft",52.4731,1.7502,"E70024-level-tidal_level-Mean-15_min-m",0],["Milford Haven",51.7074,-5.0518,"E73024-level-tidal_level-Mean-15_min-m",0],["Millport",55.7498,-4.9063,"E74024-level-tidal_level-Mean-15_min-m",0],["Mumbles",51.57,-3.9754,"E72924-level-tidal_level-Mean-15_min-m",0],["Newhaven",50.7818,0.057,"E71724-level-tidal_level-Mean-15_min-m",0],["Newlyn",50.103,-5.5428,"E72224-level-tidal_level-Mean-15_min-m",0],["Newport",51.55,-2.9874,"E72824-level-tidal_level-Mean-15_min-m",0],["North Shields",55.0074,-1.4398,"E70924-level-tidal_level-Mean-15_min-m",0],["Plymouth",50.3684,-4.1852,"E72124-level-tidal_level-Mean-15_min-m",0],["Port Erin",54.0854,-4.7681,"E73524-level-tidal_level-Mean-15_min-m",0],["Portpatrick",54.8425,-5.12,"E73724-level-tidal_level-Mean-15_min-m",0],["Portrush",55.2011,-6.6512,"E73924-level-tidal_level-Mean-15_min-m",0],["Portsmouth",50.8023,-1.1112,"E71824-level-tidal_level-Mean-15_min-m",0],["Sheerness",51.4456,0.7434,"E71524-level-tidal_level-Mean-15_min-m",0],["St Marys",49.9179,-6.3172,"E72324-level-tidal_level-Mean-15_min-m",0],["Stornoway",58.2078,-6.389,"E74324-level-tidal_level-Mean-15_min-m",0],["Tobermory",56.6231,-6.0642,"E74224-level-tidal_level-Mean-15_min-m",0],["Ullapool",57.8953,-5.1579,"E70424-level-tidal_level-Mean-15_min-m",0],["Washpile",52.8759,0.2184,"E71324-level-tidal_level-Mean-15_min-m",0],["Weymouth",50.6085,-2.4479,"E72024-level-tidal_level-Mean-15_min-m",0],["Whitby",54.49,-0.6146,"E71024-level-tidal_level-Mean-15_min-m",0],["Wick",58.441,-3.0863,"E70624-level-tidal_level-Mean-15_min-m",0],["Workington",54.6507,-3.5672,"E73624-level-tidal_level-Mean-15_min-m",0],["Tower Pier, Thames",51.5068,-0.0787,"0007-level-tidal_level-i-15_min-mAOD",3.2]];
+const TIDE_SPEEDS = { Z0: 0, MSf: 1.0158958, Q1: 13.3986609, O1: 13.9430356, K1: 15.0410686, '2N2': 27.8953548, MU2: 27.9682084,
+  N2: 28.4397295, NU2: 28.5125831, M2: 28.9841042, L2: 29.5284789, S2: 30, MN4: 57.4238337, M4: 57.9682084, MS4: 58.9841042,
+  '2MN6': 86.4079380, M6: 86.9523127, '2MS6': 87.9682084, M8: 115.9364166, '3MS8': 116.9523127, M10: 144.9205210,
+  '4MS10': 145.9364166, M12: 173.9046254, MO3: 42.9271398, MK3: 44.0251729, M3: 43.4761563, SK3: 45.0410686,
+  '2MK5': 73.0092770, '2MO5': 71.9112440 }; /* degrees per hour */
+const TIDE_ORDER = ['Z0','M2','S2','K1','O1','N2','M4','MS4','MN4','M6','2MS6','M8','MO3','MK3','M3','3MS8','M10','4MS10','M12','2MK5','2MO5','SK3','Q1','MSf','2N2','MU2','NU2','L2','2MN6'];
+/* Rhythms too close to tell apart in a month ride along with a bigger neighbour at their usual size */
+const TIDE_INFER = { S2: [30.0821373, 0.27], K1: [14.9589314, 0.33] };
+const TH0 = Date.UTC(2000, 0, 1), tH = ms => (ms - TH0) / 3600e3;
+/* Keep only rhythms the length of the record can separate */
+function tideChoose(span) {
+  const out = [];
+  for (const n of TIDE_ORDER) {
+    const w = TIDE_SPEEDS[n];
+    if (w && w * span < 360) continue;
+    if (out.every(c => Math.abs(w - TIDE_SPEEDS[c]) * span >= 360)) out.push(n);
+  }
+  return out;
+}
+function tideRow(names, h, row) {
+  let k = 0;
+  for (const n of names) {
+    const w = TIDE_SPEEDS[n];
+    if (!w) { row[k++] = 1; continue; }
+    const a = w * rad * h, inf = TIDE_INFER[n];
+    let c = cos(a), s = sin(a);
+    if (inf) { const a2 = inf[0] * rad * h; c += inf[1] * cos(a2); s += inf[1] * sin(a2); }
+    row[k++] = c; row[k++] = s;
+  }
+  return row;
+}
+function tideFit(pts) {
+  const names = tideChoose(tH(pts[pts.length - 1][0]) - tH(pts[0][0]));
+  const p = 1 + 2 * (names.length - 1), M = Array.from({ length: p }, () => new Float64Array(p + 1)), row = new Float64Array(p);
+  for (const [t, y] of pts) {
+    tideRow(names, tH(t), row);
+    for (let a = 0; a < p; a++) { const ra = row[a], Ma = M[a]; for (let b = a; b < p; b++) Ma[b] += ra * row[b]; Ma[p] += ra * y; }
+  }
+  for (let a = 0; a < p; a++) { for (let b = 0; b < a; b++) M[a][b] = M[b][a]; M[a][a] += 1e-6 * pts.length; }
+  for (let c = 0; c < p; c++) { /* Gauss-Jordan with partial pivoting */
+    let pv = c; for (let r = c + 1; r < p; r++) if (Math.abs(M[r][c]) > Math.abs(M[pv][c])) pv = r;
+    [M[c], M[pv]] = [M[pv], M[c]];
+    for (let r = 0; r < p; r++) { if (r === c) continue; const f = M[r][c] / M[c][c]; if (f) for (let k = c; k <= p; k++) M[r][k] -= f * M[c][k]; }
+  }
+  return { names, coef: M.map((r, a) => r[p] / r[a]), row };
+}
+const tidePred = (F, t) => { tideRow(F.names, tH(t), F.row); let s = 0; for (let a = 0; a < F.coef.length; a++) s += F.coef[a] * F.row[a]; return s; };
+
+const TIDE_KEY = 'moonphase.tide', TIDE_DAYS = 30, TIDE_AHEAD = 7;
+let tide = null, tideFitted = null, tideBusy = false, tideFail = false, tidePage = null, tideFor = null;
+try { tide = JSON.parse(localStorage.getItem(TIDE_KEY)); } catch (err) {}
+const tideDist = st => kmBetween(LAT, LNG, st[1], st[2]);
+async function fetchReadings(st, since) {
+  const r = await fetch(`https://environment.data.gov.uk/flood-monitoring/id/measures/${st[3]}/readings?_sorted&_limit=10000&since=${new Date(since).toISOString().slice(0, 19)}Z`);
+  if (!r.ok) throw new Error('readings');
+  return (await r.json()).items.filter(i => typeof i.value === 'number').map(i => [Date.parse(i.dateTime), +(i.value + st[4]).toFixed(3)]);
+}
+/* Drop the odd spike: a reading far from both neighbours */
+function cleanReadings(pts) {
+  pts.sort((a, b) => a[0] - b[0]);
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    if (out.length && pts[i][0] === out[out.length - 1][0]) continue;
+    const a = pts[i - 1], b = pts[i + 1];
+    if (a && b && Math.abs(pts[i][1] - (a[1] + b[1]) / 2) > 1) continue;
+    out.push(pts[i]);
+  }
+  return out;
+}
+const tideUsable = d => d && d.pts && d.pts.length > 1500 && d.pts[d.pts.length - 1][0] - d.pts[0][0] > 20 * dayMs && Date.now() - d.pts[d.pts.length - 1][0] < 2 * dayMs;
+async function refreshTides() {
+  if (tideBusy) return;
+  const order = TIDE_STATIONS.map(st => [st, tideDist(st)]).sort((a, b) => a[1] - b[1]).slice(0, 4);
+  if (tide && tide.ref === order[0][0][3] && Date.now() - tide.at < 15 * 60000 && tideUsable(tide)) return;
+  tideBusy = true;
+  for (const [st] of order) {
+    try {
+      const same = tide && tide.ref === st[3] && tideUsable(tide);
+      const since = same ? tide.pts[tide.pts.length - 1][0] - 3600e3 : Date.now() - (TIDE_DAYS + 1) * dayMs;
+      const fresh = await fetchReadings(st, since);
+      const pts = cleanReadings((same ? tide.pts : []).concat(fresh)).filter(p => p[0] > Date.now() - (TIDE_DAYS + 1) * dayMs);
+      const d = { ref: st[3], name: st[0], lat: st[1], lng: st[2], at: Date.now(), pts };
+      if (!tideUsable(d)) continue;
+      tide = d; tideFitted = null; tideFail = false;
+      try { localStorage.setItem(TIDE_KEY, JSON.stringify(tide)); } catch (err) {}
+      break;
+    } catch (err) { if (tide && tide.ref === st[3] && tideUsable(tide)) break; }
+  }
+  if (!tide || !tideUsable(tide)) tideFail = true;
+  tideBusy = false;
+  if (openEl === tsheet) renderTides();
+}
+/* Level at any time: the gauge where it has readings, otherwise the forecast, nudged towards the latest reading
+   (weather and river flow) with the nudge fading over about half a day */
+function tideModel() {
+  if (tideFitted && tideFitted.src === tide) return tideFitted;
+  const pts = tide.pts, F = tideFit(pts), last = pts[pts.length - 1][0];
+  const tail = pts.slice(-4), nudge = tail.reduce((s, p) => s + p[1] - tidePred(F, p[0]), 0) / tail.length;
+  tideFitted = { src: tide, F, first: pts[0][0], last, nudge };
+  return tideFitted;
+}
+function tideAt(m, t) {
+  if (t >= m.first && t <= m.last) {
+    const pts = tide.pts; let lo = 0, hi = pts.length - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (pts[mid][0] <= t) lo = mid; else hi = mid; }
+    const [ta, ya] = pts[lo], [tb, yb] = pts[hi];
+    if (tb - ta <= 3600e3) return { v: tb === ta ? ya : ya + (yb - ya) * (t - ta) / (tb - ta), fc: false };
+  }
+  const k = t > m.last ? Math.exp(-(t - m.last) / (12 * 3600e3)) : 0;
+  return { v: tidePred(m.F, t) + m.nudge * k, fc: true };
+}
+/* Highs and lows: turning points of a lightly smoothed curve, ignoring small wobbles */
+function tideTurns(m, a, b) {
+  const step = 6 * 60000, xs = [], ys = [];
+  for (let t = a - 3 * 3600e3; t <= b + 3 * 3600e3; t += step) { xs.push(t); ys.push(tideAt(m, t).v); }
+  const sm = ys.map((_, i) => { let s = 0, n = 0; for (let j = i - 3; j <= i + 3; j++) if (j >= 0 && j < ys.length) { s += ys[j]; n++; } return s / n; });
+  const ev = [];
+  for (let i = 1; i < sm.length - 1; i++) {
+    const hi = sm[i] > sm[i - 1] && sm[i] >= sm[i + 1], lo = sm[i] < sm[i - 1] && sm[i] <= sm[i + 1];
+    if (!hi && !lo) continue;
+    const e = { hi, t: xs[i], v: sm[i] }, p = ev[ev.length - 1];
+    if (p && p.hi === hi) { if (hi ? e.v > p.v : e.v < p.v) ev[ev.length - 1] = e; continue; }
+    if (p && Math.abs(e.v - p.v) < 0.3) { ev.pop(); continue; }
+    ev.push(e);
+  }
+  return ev.filter(e => e.t >= a && e.t < b).map(e => ({ ...e, fc: e.t > m.last }));
+}
+const tideDayStart = n => { const d = new Date(Date.now() + n * dayMs); d.setHours(0, 0, 0, 0); return d.valueOf(); };
+const m1 = v => (Math.round(v * 10) / 10).toFixed(1);
+/* Spring tides follow a new or full moon by a day or two; neap tides follow the quarter moons */
+function springNeap(t) {
+  const ph = moonIllumination(new Date(t)).phase, age = ph * 29.530588, x = age % 14.765294;
+  const full = ph > 0.25 && ph < 0.75;
+  if (x <= 3.5 || x >= 13.8) return `<b>Spring tides.</b> ${full ? 'Around the full moon' : 'Around the new moon'} the moon and sun pull in line, so the tides rise highest and fall lowest.`;
+  if (x >= 6.4 && x <= 10.4) return `<b>Neap tides.</b> Around the ${ph < 0.5 ? 'first' : 'last'} quarter moon the moon and sun pull at right angles, so the tides rise and fall least.`;
+  return '';
+}
+const tdEl = id => document.getElementById(id);
+function renderTides() {
+  const msg = tdEl('td-msg'), body = tdEl('td-body');
+  if (!tide || !tideUsable(tide)) {
+    msg.hidden = false; body.hidden = true;
+    msg.textContent = tideFail ? 'Tide readings aren’t available right now. Try again in a little while.' : 'Finding the nearest tide gauge…';
+    return;
+  }
+  const day = Math.round(offset), a = tideDayStart(day), b = a + dayMs, now = Date.now(), today = day === 0;
+  if (day < -TIDE_DAYS || day > TIDE_AHEAD) {
+    msg.hidden = false; body.hidden = true;
+    msg.textContent = day > 0 ? `Tide forecasts go up to a week ahead. Come back to this day nearer the time.` : `Tide readings go back 30 days.`;
+    return;
+  }
+  msg.hidden = true; body.hidden = false;
+  const m = tideModel(), km = tideDist([0, tide.lat, tide.lng]);
+  tdEl('td-place').textContent = `${tide.name}, ${km < 1 ? 'under 1 km' : km < 10 ? km.toFixed(1) + ' km' : Math.round(km) + ' km'} away${km > 40 ? ', the nearest tide gauge to you' : ''}`;
+  /* the day's curve, sampled every 10 minutes */
+  const S = [];
+  for (let t = a; t <= b; t += 600e3) S.push({ t, ...tideAt(m, t) });
+  const lo = Math.min(...S.map(p => p.v)), hi = Math.max(...S.map(p => p.v)), pad = (hi - lo) * 0.12 || 1;
+  const X = t => (t - a) / dayMs * 360, Y = v => 112 - (v - (lo - pad)) / (hi - lo + 2 * pad) * 104;
+  const path = pts => pts.map((p, i) => (i ? 'L' : 'M') + X(p.t).toFixed(1) + ' ' + Y(p.v).toFixed(1)).join('');
+  const meas = S.filter(p => !p.fc), fc = S.filter((p, i) => p.fc || (S[i + 1] && S[i + 1].fc && !p.fc));
+  let svg = `<path d="${path(S)}L360 120L0 120Z" fill="rgba(239,233,218,.07)"/>`;
+  if (meas.length > 1) svg += `<path d="${path(meas)}" fill="none" stroke="var(--moon)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
+  if (fc.length > 1) svg += `<path d="${path(fc)}" fill="none" stroke="var(--moon)" stroke-opacity=".7" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+  tdEl('td-curve').innerHTML = svg;
+  const nowLv = tideAt(m, now);
+  if (today) {
+    const c = tdEl('td-curve'); /* the dot is drawn as HTML-free SVG circle kept round despite the stretched view box */
+    c.insertAdjacentHTML('beforeend', `<line x1="${X(now).toFixed(1)}" x2="${X(now).toFixed(1)}" y1="0" y2="120" stroke="rgba(239,233,218,.18)" vector-effect="non-scaling-stroke"/>`);
+    c.insertAdjacentHTML('beforeend', `<ellipse cx="${X(now).toFixed(1)}" cy="${Y(nowLv.v).toFixed(1)}" rx="${(5 * 360 / c.clientWidth || 5).toFixed(2)}" ry="${(5 * 120 / (c.clientHeight || 120)).toFixed(2)}" fill="#fff"/>`);
+  }
+  /* hero */
+  const elLv = tdEl('td-lv');
+  if (today) {
+    const before = tideAt(m, now - 3600e3).v, ch = nowLv.v - before;
+    elLv.className = 'tlv'; elLv.textContent = m1(nowLv.v) + ' m';
+    tdEl('td-tr1').textContent = Math.abs(ch) < 0.05 ? 'Turning' : ch > 0 ? 'Rising' : 'Falling';
+    tdEl('td-tr2').textContent = Math.abs(ch) < 0.05 ? 'about to turn' : (ch > 0 ? '+' : '−') + m1(Math.abs(ch)) + ' m an hour';
+  } else {
+    elLv.className = 'tlv d'; elLv.textContent = new Date(a).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+    tdEl('td-tr1').textContent = day > 0 ? 'Forecast' : 'Measured';
+    tdEl('td-tr2').textContent = day > 0 ? 'from recent readings' : 'at the gauge';
+  }
+  /* highs and lows */
+  const turns = tideTurns(m, a, b);
+  tdEl('td-cols').innerHTML = turns.map(e => `<div class="tc"><span class="tt">${e.fc ? '~' : ''}${esc(fmtTime(new Date(e.t)))}</span><span class="tk">${e.hi ? 'High' : 'Low'} ${m1(e.v)}</span></div>`).join('');
+  tdEl('td-cols').style.gridTemplateColumns = `repeat(${Math.max(turns.length, 1)},1fr)`;
+  /* box */
+  const cell = (k, v, s) => `<div><div class="bk">${k}</div><div class="bv">${v}</div><div class="bs">${s}</div></div>`;
+  if (today) {
+    const ch = nowLv.v - tideAt(m, now - 3600e3).v;
+    const lastPt = tide.pts[tide.pts.length - 1];
+    tdEl('td-box').innerHTML = cell('Latest reading', m1(lastPt[1]) + ' m', 'at ' + esc(fmtTime(new Date(lastPt[0]))))
+      + cell('Last hour', (ch >= 0 ? '+' : '−') + m1(Math.abs(ch)) + ' m', ch >= 0 ? 'rising' : 'falling') + cell('Range', m1(hi - lo) + ' m', 'today');
+  } else {
+    tdEl('td-box').innerHTML = cell('Highest', m1(hi) + ' m', day > 0 ? 'forecast' : 'measured') + cell('Lowest', m1(lo) + ' m', day > 0 ? 'forecast' : 'measured') + cell('Range', m1(hi - lo) + ' m', 'this day');
+  }
+  tdEl('td-spring').innerHTML = springNeap(a + dayMs / 2);
+  tdEl('td-spring').hidden = !tdEl('td-spring').innerHTML;
+  /* hourly rows, six at a time; today starts at the current hour */
+  if (tideFor !== day) { tideFor = day; tidePage = today ? new Date(now).getHours() : 6; }
+  tidePage = Math.max(0, Math.min(18, tidePage));
+  let rows = '';
+  for (let h = tidePage; h < tidePage + 6; h++) {
+    const t = a + h * 3600e3, L = tideAt(m, t), P = tideAt(m, t - 3600e3).v, d = L.v - P;
+    const isNow = today && h === new Date(now).getHours();
+    rows += `<div class="thr${isNow ? ' cur' : ''}"><span class="h">${String(h).padStart(2, '0')}:00</span><span class="l">${L.fc ? '~' : ''}${m1(L.v)} m</span><span class="c">${Math.abs(d) < 0.05 ? 'steady' : (d > 0 ? 'up ' : 'down ') + m1(Math.abs(d)) + ' m'}</span></div>`;
+  }
+  tdEl('td-hours').innerHTML = rows;
+  tdEl('td-up').disabled = tidePage <= 0; tdEl('td-dn').disabled = tidePage >= 18;
+}
+tdEl('td-up').addEventListener('click', () => { tidePage -= 6; renderTides(); });
+tdEl('td-dn').addEventListener('click', () => { tidePage += 6; renderTides(); });
+function openTides() {
+  tideFor = null;
+  openPanel(tsheet, tideBtn);
+  renderTides();
+  refreshTides();
+}
 
 /* Gestures: a quick flick = exactly one day; a slow drag scrubs several days, then settles.
    The first STEP_PX of a drag moves at most one day; beyond that it scrubs. */
@@ -1050,7 +1317,7 @@ async function refreshCloud() {
 }
 
 const ro = new ResizeObserver(drawHorizon); ro.observe(hz);
-setInterval(() => { if (!dragging) render(); refreshCloud(); }, 60000);
+setInterval(() => { if (!dragging) render(); refreshCloud(); if (openEl === tsheet) { renderTides(); refreshTides(); } }, 60000);
 refreshCloud();
 render();
 setTimeout(() => { PAIRINGS = planetPairings(new Date(), 365); timesFor = null; render(); }, 50);
