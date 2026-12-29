@@ -186,8 +186,8 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
   <div class="below">
     <div class="date ib" style="--d:210ms" id="date"></div>
     <div class="times ib" style="--d:280ms">
-      <div class="t"><span class="k">Moonrise</span><span class="v" id="rise"></span><span class="d" id="rise-d"></span></div>
-      <div class="t"><span class="k">Moonset</span><span class="v" id="set"></span><span class="d" id="set-d"></span></div>
+      <div class="t"><span class="k" id="rise-k">Moonrise</span><span class="v" id="rise"></span><span class="d" id="rise-d"></span></div>
+      <div class="t"><span class="k" id="set-k">Moonset</span><span class="v" id="set"></span><span class="d" id="set-d"></span></div>
     </div>
     <div class="now ib" style="--d:360ms">
       <div class="box" id="now-today">
@@ -320,18 +320,21 @@ function horizonEvents(t, lat, lng) {
   return out;
 }
 /* The moon's current pass: if it's up, when it rose and when it will set; if not, its next rise and the set after */
-function moonPass(t, lat, lng) {
-  const ev = horizonEvents(t, lat, lng), now = t.valueOf();
-  const up = moonPosition(t, lat, lng).altitude > RISE_ALT;
-  let rise = null, set = null;
-  if (up) {
-    for (const e of ev) if (e.type === 'rise' && e.time.valueOf() <= now) rise = e.time;
-    set = (ev.find(e => e.type === 'set' && e.time.valueOf() > now) || {}).time || null;
-  } else {
-    rise = (ev.find(e => e.type === 'rise' && e.time.valueOf() > now) || {}).time || null;
-    if (rise) set = (ev.find(e => e.type === 'set' && e.time > rise) || {}).time || null;
+/* The day's moonrise and moonset, in the order they happen on that calendar day. (The moon rises about 50 minutes
+   later each day, so often it sets in the morning and rises again at night: showing the next rise then the set after it
+   would hide the morning moon.) On the day each month with no rise or no set, the missing one is the next to come,
+   with its date. */
+function dayTimes(t, lat, lng) {
+  const a = new Date(t); a.setHours(0, 0, 0, 0);
+  const b = a.valueOf() + dayMs, noon = new Date(a.valueOf() + dayMs / 2);
+  const ev = horizonEvents(noon, lat, lng);
+  const inDay = ev.filter(e => e.time >= a && e.time < b);
+  const out = [];
+  for (const type of ['rise', 'set']) {
+    const e = inDay.find(x => x.type === type) || ev.find(x => x.type === type && x.time >= b);
+    out.push({ type, time: e ? e.time : null });
   }
-  return { rise, set };
+  return out.sort((x, y) => (x.time || Infinity) - (y.time || Infinity));
 }
 /* ---------- Extra astronomy: distance, sun, planets ---------- */
 function moonDistance(date) { /* km, main periodic terms */
@@ -559,6 +562,7 @@ const elPhase = document.getElementById('phase'), elPc = document.getElementById
 const elDate = document.getElementById('date'), elSub = document.getElementById('sub');
 const elRise = document.getElementById('rise'), elSet = document.getElementById('set');
 const elRiseD = document.getElementById('rise-d'), elSetD = document.getElementById('set-d');
+const elRiseK = document.getElementById('rise-k'), elSetK = document.getElementById('set-k');
 const elSeason = document.getElementById('season'), btnCompass = document.getElementById('compass');
 const dirL = document.getElementById('dir-l'), dirR = document.getElementById('dir-r');
 const dirLn = document.getElementById('dir-l-n'), dirRn = document.getElementById('dir-r-n');
@@ -622,12 +626,14 @@ function render() {
   elDate.textContent = fmtDate(shown);
 
   const key = dayIndex + '|' + fmtTime(shown);
-  if (timesFor !== key) { timesFor = key; timesCache = moonPass(shown, LAT, LNG); }
+  if (timesFor !== key) { timesFor = key; timesCache = dayTimes(shown, LAT, LNG); }
   const day = d => d.toDateString() === shown.toDateString() ? '' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-  for (const [el, elD, v] of [[elRise, elRiseD, timesCache.rise], [elSet, elSetD, timesCache.set]]) {
-    el.textContent = v ? fmtTime(v) : 'Not found';
-    elD.textContent = v ? day(v) : '';
-  }
+  timesCache.forEach((e, i) => {
+    const [elK, el, elD] = i ? [elSetK, elSet, elSetD] : [elRiseK, elRise, elRiseD];
+    elK.textContent = e.type === 'rise' ? 'Moonrise' : 'Moonset';
+    el.textContent = e.time ? fmtTime(e.time) : 'Not found';
+    elD.textContent = e.time ? day(e.time) : '';
+  });
 
   if (dayIndex === 0) {
     elSub.textContent = '';
