@@ -25,6 +25,9 @@
 :root{color-scheme:dark;--bg:#0a1633;--bg2:#15295a;--moon:#f3efe4;--dark:#16284f;--ink:#efe9da;--dim:rgba(239,233,218,.64);--my:39%;--ms:min(90vw,33svh);--sans:"Jost",system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink);overflow-x:hidden}
+/* iPhone Home Screen apps can leave a strip below the page that the page can't draw into; it shows the page background,
+   so while a panel is open that background matches the panel */
+html{transition:background-color .3s}html.panel-open{background:#0f1e44}
 body{font:17px/1.4 "Cormorant Garamond",Georgia,serif}
 .sky{position:relative;height:max(100svh,700px);background:radial-gradient(ellipse at 50% var(--my),var(--bg2),var(--bg) 72%);touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab;overflow:hidden}
 .sky.drag{cursor:grabbing}
@@ -127,25 +130,12 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
 .ttr1{font-size:22px;font-weight:500;line-height:1.15}
 .ttr2{font-family:var(--sans);font-size:13.5px;color:rgba(239,233,218,.72)}
 #td-curve{display:block;width:calc(100% + 2 * clamp(18px,5vw,32px));margin:6px calc(-1 * clamp(18px,5vw,32px)) 0;height:auto}
-.tcols{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 16px}
-.tc{font-family:var(--sans)}
+.tcols{position:relative;height:48px;margin:8px calc(-1 * clamp(18px,5vw,32px)) 4px}
+.tc{position:absolute;top:0;font-family:var(--sans);white-space:nowrap;text-align:center}
 .tc .tt{display:block;font-size:15px;font-weight:500;font-variant-numeric:tabular-nums}
 .tc .tk{display:block;font-size:13px;color:rgba(239,233,218,.72)}
-.tc:last-child:not(:first-child){text-align:right}
-.tbox{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 12px;padding:12px 14px;border-radius:12px;background:#060D1F;font-family:var(--sans)}
-.tbox .bk,.tbox .bs{font-size:12.5px;color:rgba(239,233,218,.72)}
-.tbox .bv{font-size:16px;font-weight:500;font-variant-numeric:tabular-nums}
-.tbox>div:last-child{text-align:right}
-.tspring{font-family:var(--sans);font-size:14px;line-height:1.5;margin:14px 0 0}
+.tspring{font-family:var(--sans);font-size:14px;line-height:1.5;margin:14px 0 18px}
 .tspring b{font-weight:500}
-.thead{display:flex;justify-content:space-between;align-items:center;margin:20px 0 8px}
-.thead h3{font-weight:500;font-size:clamp(22px,6vw,26px);margin:0}
-.pg{display:flex;gap:4px}.pg button{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:#060D1F;color:rgba(239,233,218,.72)}
-.pg button:disabled{opacity:.35}.pg .i{width:22px;height:22px}
-.thr{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:baseline;padding:10px 12px;border-top:1px solid rgba(239,233,218,.16);font-family:var(--sans);font-variant-numeric:tabular-nums}
-.thr:first-child{border-top:0}
-.thr .h{color:rgba(239,233,218,.72);font-size:14px}.thr .l{font-size:15px;font-weight:500}.thr .c{text-align:right;color:rgba(239,233,218,.72);font-size:14px}
-.thr.cur{background:rgba(239,233,218,.06)}
 #td-body[hidden],#td-msg[hidden]{display:none}
 /* Opening sequence: the sky first, then the moon's glow builds while its phase runs from a week ago to tonight,
    then the rest of the screen builds in. Plays once on opening; a tap, swipe or key skips it; off with Reduce Motion. */
@@ -235,10 +225,7 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
     <div class="thero"><div class="tlv" id="td-lv"></div><div class="ttr"><span class="ttr1" id="td-tr1"></span><span class="ttr2" id="td-tr2"></span></div></div>
     <svg id="td-curve" viewBox="0 0 360 120" preserveAspectRatio="none" aria-hidden="true"></svg>
     <div class="tcols" id="td-cols"></div>
-    <div class="tbox" id="td-box"></div>
     <p class="tspring" id="td-spring"></p>
-    <div class="thead"><h3>Level each hour</h3><div class="pg"><button id="td-up" aria-label="Earlier hours"><span data-ic="left"></span></button><button id="td-dn" aria-label="Later hours"><span data-ic="right"></span></button></div></div>
-    <div class="evs" id="td-hours"></div>
     <p class="origin">Heights are in metres above chart datum, the zero used in tide tables. Times marked ~ are forecasts, worked out from the last 30 days of readings at this gauge, and are usually within 15 to 20 minutes. Storms and river flow can move them. Not for navigation.</p>
     <p class="origin credits">This uses Environment Agency tide gauge data from the <a href="https://environment.data.gov.uk/flood-monitoring/doc/tidegauge" target="_blank" rel="noopener">real-time data API (Beta)</a>.</p>
   </div>
@@ -824,12 +811,12 @@ let openEl = null, returnFocus = null;
 function openPanel(el, from) {
   if (openEl) openEl.classList.remove('on'), openEl.setAttribute('aria-hidden', 'true');
   openEl = el; returnFocus = from; sheetOpen = true;
-  document.body.classList.add('open'); el.classList.add('on'); el.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('open'); document.documentElement.classList.add('panel-open'); el.classList.add('on'); el.setAttribute('aria-hidden', 'false');
   el.scrollTop = 0;
 }
 function closeSheet() {
   if (!openEl) return;
-  document.body.classList.remove('open'); openEl.classList.remove('on'); openEl.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('open'); document.documentElement.classList.remove('panel-open'); openEl.classList.remove('on'); openEl.setAttribute('aria-hidden', 'true');
   openEl = null; sheetOpen = false;
   if (returnFocus) returnFocus.focus({ focusVisible: false });
 }
@@ -1062,7 +1049,7 @@ function tideFit(pts) {
 const tidePred = (F, t) => { tideRow(F.names, tH(t), F.row); let s = 0; for (let a = 0; a < F.coef.length; a++) s += F.coef[a] * F.row[a]; return s; };
 
 const TIDE_KEY = 'moonphase.tide', TIDE_DAYS = 30, TIDE_AHEAD = 7;
-let tide = null, tideFitted = null, tideBusy = false, tideFail = false, tidePage = null, tideFor = null;
+let tide = null, tideFitted = null, tideBusy = false, tideFail = false;
 try { tide = JSON.parse(localStorage.getItem(TIDE_KEY)); } catch (err) {}
 const tideDist = st => kmBetween(LAT, LNG, st[1], st[2]);
 async function fetchReadings(st, since) {
@@ -1187,47 +1174,31 @@ function renderTides() {
   /* hero */
   const elLv = tdEl('td-lv');
   if (today) {
-    const before = tideAt(m, now - 3600e3).v, ch = nowLv.v - before;
     elLv.className = 'tlv'; elLv.textContent = m1(nowLv.v) + ' m';
-    tdEl('td-tr1').textContent = Math.abs(ch) < 0.05 ? 'Turning' : ch > 0 ? 'Rising' : 'Falling';
-    tdEl('td-tr2').textContent = Math.abs(ch) < 0.05 ? 'about to turn' : (ch > 0 ? '+' : '−') + m1(Math.abs(ch)) + ' m an hour';
+    tdEl('td-tr1').textContent = 'Range';
+    tdEl('td-tr2').textContent = m1(hi - lo) + ' m today';
   } else {
     elLv.className = 'tlv d'; elLv.textContent = new Date(a).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-    tdEl('td-tr1').textContent = day > 0 ? 'Forecast' : 'Measured';
-    tdEl('td-tr2').textContent = day > 0 ? 'from recent readings' : 'at the gauge';
+    tdEl('td-tr1').textContent = 'Range';
+    tdEl('td-tr2').textContent = m1(hi - lo) + ' m' + (day > 0 ? ', forecast' : '');
   }
   /* highs and lows */
   const turns = tideTurns(m, a, b);
-  tdEl('td-cols').innerHTML = turns.map(e => `<div class="tc"><span class="tt">${e.fc ? '~' : ''}${esc(fmtTime(new Date(e.t)))}</span><span class="tk">${e.hi ? 'High' : 'Low'} ${m1(e.v)}</span></div>`).join('');
-  tdEl('td-cols').style.gridTemplateColumns = `repeat(${Math.max(turns.length, 1)},1fr)`;
-  /* box */
-  const cell = (k, v, s) => `<div><div class="bk">${k}</div><div class="bv">${v}</div><div class="bs">${s}</div></div>`;
-  if (today) {
-    const ch = nowLv.v - tideAt(m, now - 3600e3).v;
-    const lastPt = tide.pts[tide.pts.length - 1];
-    tdEl('td-box').innerHTML = cell('Latest reading', m1(lastPt[1]) + ' m', 'at ' + esc(fmtTime(new Date(lastPt[0]))))
-      + cell('Last hour', (ch >= 0 ? '+' : '−') + m1(Math.abs(ch)) + ' m', ch >= 0 ? 'rising' : 'falling') + cell('Range', m1(hi - lo) + ' m', 'today');
-  } else {
-    tdEl('td-box').innerHTML = cell('Highest', m1(hi) + ' m', day > 0 ? 'forecast' : 'measured') + cell('Lowest', m1(lo) + ' m', day > 0 ? 'forecast' : 'measured') + cell('Range', m1(hi - lo) + ' m', 'this day');
-  }
+  /* Each label sits centred under its peak or trough, nudged in where it would run past the panel's margins */
+  const cols = tdEl('td-cols'), W = cols.clientWidth, gap = parseFloat(getComputedStyle(tsheet).paddingLeft) || 20;
+  cols.innerHTML = turns.map(e => `<div class="tc"><span class="tt">${e.fc ? '~' : ''}${esc(fmtTime(new Date(e.t)))}</span><span class="tk">${e.hi ? 'High' : 'Low'} ${m1(e.v)}</span></div>`).join('');
+  const L = [...cols.children].map((el, i) => {
+    const w = el.offsetWidth, cx = (turns[i].t - a) / dayMs * W;
+    return { el, w, x: Math.max(gap, Math.min(W - gap - w, cx - w / 2)) };
+  });
+  /* keep neighbours from touching: push apart from the right edge inwards, then from the left */
+  for (let i = L.length - 2; i >= 0; i--) L[i].x = Math.min(L[i].x, L[i + 1].x - L[i].w - 12);
+  for (let i = 1; i < L.length; i++) L[i].x = Math.max(L[i].x, L[i - 1].x + L[i - 1].w + 12);
+  L.forEach(l => { l.el.style.left = l.x + 'px'; });
   tdEl('td-spring').innerHTML = springNeap(a + dayMs / 2);
   tdEl('td-spring').hidden = !tdEl('td-spring').innerHTML;
-  /* hourly rows, six at a time; today starts at the current hour */
-  if (tideFor !== day) { tideFor = day; tidePage = today ? new Date(now).getHours() : 6; }
-  tidePage = Math.max(0, Math.min(18, tidePage));
-  let rows = '';
-  for (let h = tidePage; h < tidePage + 6; h++) {
-    const t = a + h * 3600e3, L = tideAt(m, t), P = tideAt(m, t - 3600e3).v, d = L.v - P;
-    const isNow = today && h === new Date(now).getHours();
-    rows += `<div class="thr${isNow ? ' cur' : ''}"><span class="h">${String(h).padStart(2, '0')}:00</span><span class="l">${L.fc ? '~' : ''}${m1(L.v)} m</span><span class="c">${Math.abs(d) < 0.05 ? 'steady' : (d > 0 ? 'up ' : 'down ') + m1(Math.abs(d)) + ' m'}</span></div>`;
-  }
-  tdEl('td-hours').innerHTML = rows;
-  tdEl('td-up').disabled = tidePage <= 0; tdEl('td-dn').disabled = tidePage >= 18;
 }
-tdEl('td-up').addEventListener('click', () => { tidePage -= 6; renderTides(); });
-tdEl('td-dn').addEventListener('click', () => { tidePage += 6; renderTides(); });
 function openTides() {
-  tideFor = null;
   openPanel(tsheet, tideBtn);
   renderTides();
   refreshTides();
