@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Moon Phase">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#0a1633">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,9 +25,6 @@
 :root{color-scheme:dark;--bg:#0a1633;--bg2:#15295a;--moon:#f3efe4;--dark:#16284f;--ink:#efe9da;--dim:rgba(239,233,218,.64);--my:39%;--ms:min(90vw,33svh);--sans:"Jost",system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink);overflow-x:hidden}
-/* iPhone Home Screen apps can leave a strip below the page that the page can't draw into; it shows the page background,
-   so while a panel is open that background matches the panel */
-html{transition:background-color .3s}html.panel-open{background:#0f1e44}
 body{font:17px/1.4 "Cormorant Garamond",Georgia,serif}
 .sky{position:relative;height:max(100svh,700px);background:radial-gradient(ellipse at 50% var(--my),var(--bg2),var(--bg) 72%);touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab;overflow:hidden}
 .sky.drag{cursor:grabbing}
@@ -811,12 +808,12 @@ let openEl = null, returnFocus = null;
 function openPanel(el, from) {
   if (openEl) openEl.classList.remove('on'), openEl.setAttribute('aria-hidden', 'true');
   openEl = el; returnFocus = from; sheetOpen = true;
-  document.body.classList.add('open'); document.documentElement.classList.add('panel-open'); el.classList.add('on'); el.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('open'); el.classList.add('on'); el.setAttribute('aria-hidden', 'false');
   el.scrollTop = 0;
 }
 function closeSheet() {
   if (!openEl) return;
-  document.body.classList.remove('open'); document.documentElement.classList.remove('panel-open'); openEl.classList.remove('on'); openEl.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('open'); openEl.classList.remove('on'); openEl.setAttribute('aria-hidden', 'true');
   openEl = null; sheetOpen = false;
   if (returnFocus) returnFocus.focus({ focusVisible: false });
 }

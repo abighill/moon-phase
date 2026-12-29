@@ -2,7 +2,7 @@
    The page itself: network first (so updates arrive), falling back to the saved copy after 3 seconds or with no signal.
    Icons, fonts and the satellite library: saved copy first. Live data (tides, cloud, orbits, place names) always
    goes to the network; the app keeps its own recent copies of those. */
-const CACHE = 'moonphase-v1';
+const CACHE = 'moonphase-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 const STATIC_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net'];
 
