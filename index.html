@@ -133,7 +133,12 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
 .tc .tk{display:block;font-size:13px;color:rgba(239,233,218,.72)}
 .tspring{font-family:var(--sans);font-size:14px;line-height:1.5;margin:14px 0 18px}
 .tspring b{font-weight:500}
-#td-body[hidden],#td-msg[hidden]{display:none}
+#td-body[hidden],#td-msg[hidden],#td-far[hidden]{display:none!important}
+/* Waiting for tide readings: the tide icon, with the waves slowly changing shape under a still moon.
+   The top wave's outline and the edge it hides the moon behind change together, so they never part */
+.tl{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:18px 8px 8px}
+.tload{width:64px;height:64px;color:var(--moon)}
+
 /* Opening sequence: the sky first, then the moon's glow builds while its phase runs from a week ago to tonight,
    then the rest of the screen builds in. Plays once on opening; a tap, swipe or key skips it; off with Reduce Motion. */
 .stage{transition:opacity 900ms ease-out,transform 1300ms cubic-bezier(.2,.7,.2,1)}
@@ -217,13 +222,14 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
   <div class="grab"></div>
   <div class="sheet-top"><h2 id="ts-title">Tide events</h2><button class="close" id="ts-close"><span data-ic="close"></span>Close</button></div>
   <p class="intro" id="td-msg" style="margin-top:16px">Finding the nearest tide gauge…</p>
+  <div class="box c" id="td-far" hidden style="margin-top:4px;display:inline-flex"><button class="today" id="td-today"><span data-ic="calendar"></span>Show today’s tides</button></div>
   <div id="td-body" hidden>
     <p class="tplace" id="td-place"></p>
     <div class="thero"><div class="tlv" id="td-lv"></div><div class="ttr"><span class="ttr1" id="td-tr1"></span><span class="ttr2" id="td-tr2"></span></div></div>
     <svg id="td-curve" viewBox="0 0 360 120" preserveAspectRatio="none" aria-hidden="true"></svg>
     <div class="tcols" id="td-cols"></div>
     <p class="tspring" id="td-spring"></p>
-    <p class="origin">Heights are in metres above chart datum, the zero used in tide tables. Times marked ~ are forecasts, worked out from the last 30 days of readings at this gauge, and are usually within 15 to 20 minutes. Storms and river flow can move them. Not for navigation.</p>
+    <p class="origin">Heights are in metres above chart datum, the zero used in tide tables. Times marked ~ are worked out from the last 30 days of readings at this gauge. For the coming week they are usually within 15 to 20 minutes; further from today they drift, to about half an hour two months out. Storms and river flow can move them. Not for navigation.</p>
     <p class="origin credits">This uses Environment Agency tide gauge data from the <a href="https://environment.data.gov.uk/flood-monitoring/doc/tidegauge" target="_blank" rel="noopener">real-time data API (Beta)</a>.</p>
   </div>
 </section>
@@ -1045,7 +1051,9 @@ function tideFit(pts) {
 }
 const tidePred = (F, t) => { tideRow(F.names, tH(t), F.row); let s = 0; for (let a = 0; a < F.coef.length; a++) s += F.coef[a] * F.row[a]; return s; };
 
-const TIDE_KEY = 'moonphase.tide', TIDE_DAYS = 30, TIDE_AHEAD = 7;
+/* Readings cover the last 30 days. Further out the fit is an estimate: tested against Tower Pier's own record,
+   times stay within about 20 minutes (typical) for two months either side of today, then drift. */
+const TIDE_KEY = 'moonphase.tide', TIDE_DAYS = 30, TIDE_REACH = 60;
 let tide = null, tideFitted = null, tideBusy = false, tideFail = false;
 try { tide = JSON.parse(localStorage.getItem(TIDE_KEY)); } catch (err) {}
 const tideDist = st => kmBetween(LAT, LNG, st[1], st[2]);
@@ -1075,7 +1083,9 @@ async function refreshTides() {
   for (const [st] of order) {
     try {
       const same = tide && tide.ref === st[3] && tideUsable(tide);
-      const since = same ? tide.pts[tide.pts.length - 1][0] - 3600e3 : Date.now() - (TIDE_DAYS + 1) * dayMs;
+      /* Round the start time (to the day, or the hour for a top-up) so the request matches ones the server has already answered:
+         a new, exact time can take the Environment Agency 20 seconds, a repeated one well under a second */
+      const since = same ? Math.floor((tide.pts[tide.pts.length - 1][0] - 3600e3) / 3600e3) * 3600e3 : Math.floor((Date.now() - (TIDE_DAYS + 1) * dayMs) / dayMs) * dayMs;
       const fresh = await fetchReadings(st, since);
       const pts = cleanReadings((same ? tide.pts : []).concat(fresh)).filter(p => p[0] > Date.now() - (TIDE_DAYS + 1) * dayMs);
       const d = { ref: st[3], name: st[0], lat: st[1], lng: st[2], at: Date.now(), pts };
@@ -1122,7 +1132,7 @@ function tideTurns(m, a, b) {
     if (p && Math.abs(e.v - p.v) < 0.3) { ev.pop(); continue; }
     ev.push(e);
   }
-  return ev.filter(e => e.t >= a && e.t < b).map(e => ({ ...e, fc: e.t > m.last }));
+  return ev.filter(e => e.t >= a && e.t < b).map(e => ({ ...e, fc: e.t > m.last || e.t < m.first }));
 }
 const tideDayStart = n => { const d = new Date(Date.now() + n * dayMs); d.setHours(0, 0, 0, 0); return d.valueOf(); };
 const m1 = v => (Math.round(v * 10) / 10).toFixed(1);
@@ -1134,21 +1144,60 @@ function springNeap(t) {
   if (x >= 6.4 && x <= 10.4) return `<b>Neap tides.</b> Around the ${ph < 0.5 ? 'first' : 'last'} quarter moon the moon and sun pull at right angles, so the tides rise and fall least.`;
   return '';
 }
+/* The waiting icon: like water, each point on a wave only bobs up and down, while the wave's shape travels along.
+   Three waves moving in step; the top wave is also the edge the still moon sits behind. */
+const TL_Y = [12, 16, 20], TL_LAG = [0, 0, 0], TL_PERIOD = 4500, TL_AMP = 1.4;
+function tideWave(y, t, lag) {
+  let d = '';
+  for (let x = 3; x <= 21.001; x += 0.5) {
+    const v = y - TL_AMP * Math.sin(2 * PI * ((x - 3) / 18 - t / TL_PERIOD - lag));
+    d += (d ? 'L' : 'M') + x.toFixed(1) + ' ' + v.toFixed(2);
+  }
+  return d;
+}
+function tideLoaderSvg() {
+  return `<svg class="tload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">`
+    + `<defs><clipPath id="tlClip"><path class="tw-clip" d="${tideWave(12, 0, 0)}L21 0L3 0Z"/></clipPath></defs>`
+    + `<g clip-path="url(#tlClip)"><circle cx="12" cy="10" r="4.25" fill="currentColor" stroke="none"/></g>`
+    + TL_Y.map((y, i) => `<path class="tw" d="${tideWave(y, 0, TL_LAG[i])}"/>`).join('') + `</svg>`;
+}
+let tlRaf = 0;
+function startTideLoader() {
+  cancelAnimationFrame(tlRaf);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const svg = document.querySelector('#td-msg .tload');
+  if (!svg) return;
+  const waves = svg.querySelectorAll('.tw'), clip = svg.querySelector('.tw-clip'), t0 = performance.now();
+  const step = now => {
+    if (!svg.isConnected || openEl !== tsheet) { tlRaf = 0; return; }
+    const t = now - t0;
+    waves.forEach((w, i) => w.setAttribute('d', tideWave(TL_Y[i], t, TL_LAG[i])));
+    clip.setAttribute('d', tideWave(12, t, 0) + 'L21 0L3 0Z');
+    tlRaf = requestAnimationFrame(step);
+  };
+  tlRaf = requestAnimationFrame(step);
+}
 const tdEl = id => document.getElementById(id);
 function renderTides() {
   const msg = tdEl('td-msg'), body = tdEl('td-body');
   if (!tide || !tideUsable(tide)) {
     msg.hidden = false; body.hidden = true;
-    msg.textContent = tideFail ? 'Tide readings aren’t available right now. Try again in a little while.' : 'Finding the nearest tide gauge…';
+    tdEl('td-far').hidden = true;
+    msg.classList.toggle('tl', !tideFail);
+    if (!tideFail && msg.querySelector('.tload')) { if (!tlRaf || !msg.querySelector('.tload').isConnected) startTideLoader(); return; } /* already waving */
+    msg.innerHTML = tideFail ? 'Tide readings aren’t available right now. Try again in a little while.'
+      : `${tideLoaderSvg()}<span>Fetching the last 30 days of readings from the nearest tide gauge. The first time can take a few seconds.</span>`;
+    if (!tideFail) startTideLoader();
     return;
   }
   const day = Math.round(offset), a = tideDayStart(day), b = a + dayMs, now = Date.now(), today = day === 0;
-  if (day < -TIDE_DAYS || day > TIDE_AHEAD) {
-    msg.hidden = false; body.hidden = true;
-    msg.textContent = day > 0 ? `Tide forecasts go up to a week ahead. Come back to this day nearer the time.` : `Tide readings go back 30 days.`;
+  const far = tdEl('td-far');
+  if (Math.abs(day) > TIDE_REACH) {
+    msg.hidden = false; body.hidden = true; far.hidden = false; msg.classList.remove('tl');
+    msg.textContent = `Tide times can be worked out up to two months either side of today. ${new Date(a).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })} is further ${day > 0 ? 'ahead' : 'back'} than that.`;
     return;
   }
-  msg.hidden = true; body.hidden = false;
+  msg.hidden = true; body.hidden = false; far.hidden = true;
   const m = tideModel(), km = tideDist([0, tide.lat, tide.lng]);
   tdEl('td-place').textContent = `${tide.name}, ${km < 1 ? 'under 1 km' : km < 10 ? km.toFixed(1) + ' km' : Math.round(km) + ' km'} away${km > 40 ? ', the nearest tide gauge to you' : ''}`;
   /* the day's curve, sampled every 10 minutes */
@@ -1177,7 +1226,8 @@ function renderTides() {
   } else {
     elLv.className = 'tlv d'; elLv.textContent = new Date(a).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
     tdEl('td-tr1').textContent = 'Range';
-    tdEl('td-tr2').textContent = m1(hi - lo) + ' m' + (day > 0 ? ', forecast' : '');
+    const kind = a >= m.first && a + dayMs <= m.last ? '' : day <= 7 && day > 0 ? ', forecast' : ', estimate';
+    tdEl('td-tr2').textContent = m1(hi - lo) + ' m' + kind;
   }
   /* highs and lows */
   const turns = tideTurns(m, a, b);
@@ -1195,6 +1245,7 @@ function renderTides() {
   tdEl('td-spring').innerHTML = springNeap(a + dayMs / 2);
   tdEl('td-spring').hidden = !tdEl('td-spring').innerHTML;
 }
+tdEl('td-today').addEventListener('click', () => { animateTo(0); setTimeout(renderTides, 520); });
 function openTides() {
   openPanel(tsheet, tideBtn);
   renderTides();
@@ -1341,6 +1392,8 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 }
 render();
 playIntro();
+/* Fetch tide readings quietly after opening, so the Tide events panel is ready when it's tapped */
+setTimeout(() => refreshTides(), 4000);
 setTimeout(() => { PAIRINGS = planetPairings(new Date(), 365); timesFor = null; render(); }, 50);
 }
 </script>
