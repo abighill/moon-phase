@@ -31,6 +31,7 @@ body{font:17px/1.4 "Cormorant Garamond",Georgia,serif}
 .stage{position:absolute;left:50%;top:var(--my);width:var(--ms);aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none}
 .moon{display:block;width:100%;height:100%;overflow:visible}
 #hz{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#hz-label{position:absolute;left:20px;top:0;transform:translateY(-50%);pointer-events:none;padding:5px calc(10px - .14em) 5px 10px;border-radius:999px;background:#060D1F;color:rgba(239,233,218,.85);font-family:var(--sans);font-size:10px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;line-height:1;text-box:trim-both cap alphabetic;opacity:0}
 header{position:absolute;left:0;right:0;text-align:center;padding:0 16px;pointer-events:none}
 header{top:calc(clamp(16px,4.5svh,48px) + env(safe-area-inset-top,0px))}
 .season{font-style:italic;font-size:19px;color:var(--dim);margin-bottom:2px}
@@ -62,7 +63,7 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
 .dir[hidden]{display:none}
 .dir .n{display:block;font-style:italic;font-size:14px;color:var(--dim)}
 .dir.l{left:4px}.dir.r{right:4px}
-.season-btn{font-style:italic;font-size:19px;color:var(--dim);margin-bottom:2px;padding:4px 6px;min-height:36px;text-decoration:underline dotted rgba(239,233,218,.45);text-underline-offset:5px}
+.season-btn{display:inline-flex;align-items:center;margin-bottom:8px}
 .season-btn:hover{color:var(--ink)}
 .veil{position:fixed;inset:0;background:rgba(3,8,22,.55);opacity:0;pointer-events:none;transition:opacity .25s}
 .sheet{position:fixed;left:50%;bottom:0;width:min(100%,560px);max-height:86svh;overflow-y:auto;transform:translate(-50%,105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);background:#0f1e44;border-radius:22px 22px 0 0;border-top:1px solid rgba(239,233,218,.14);padding:12px clamp(18px,5vw,32px) calc(28px + env(safe-area-inset-bottom,0px));color:var(--ink)}
@@ -75,9 +76,15 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
 .when{font-family:var(--sans);color:rgba(239,233,218,.72);font-size:14px;margin:0 0 14px}
 .meaning{font-family:var(--sans);font-size:15px;line-height:1.55;margin:0 0 10px}
 .aka{font-family:var(--sans);font-size:14px;line-height:1.5;color:rgba(239,233,218,.72);margin:0 0 16px}.aka b{font-weight:500;color:var(--ink)}
-.go{font-family:var(--sans);font-size:14px;padding:6px 2px 2px;min-height:40px;margin-bottom:18px}
-/* Text links share one style: a dotted underline (Close has none) */
-.today,.compass,.go,.credits a{text-decoration:underline dotted rgba(239,233,218,.45);text-underline-offset:5px}
+.go{margin-bottom:18px}
+/* Action buttons share one style, matching the HORIZON label: small spaced capitals, no underline, on the night-blue
+   used for the boxes. (Links inside sentences, like the credits, keep a dotted underline.) The right padding is trimmed
+   by the letter spacing so the word sits centred. */
+.close,.today,.compass,.go,.season-btn{font-family:var(--sans);font-size:11px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;text-decoration:none;color:rgba(239,233,218,.88)}
+.go,.season-btn{display:inline-flex;align-items:center;min-height:36px;padding:0 calc(14px - .14em) 0 14px;background:#060D1F;border-radius:12px}
+.close{padding-right:calc(12px - .14em)}
+.today,.compass{padding-right:calc(2px - .14em)}
+.credits a{text-decoration:underline dotted rgba(239,233,218,.45);text-underline-offset:5px}
 .go[hidden]{display:none}
 .yrtop{align-items:center}
 .sheet .yrtitle{font-size:clamp(26px,7vw,32px);margin:0;white-space:nowrap;font-variant-numeric:lining-nums}
@@ -114,7 +121,7 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
 .evs:empty{display:none}
 .ev{display:block;width:100%;text-align:left;padding:10px 12px;border-top:1px solid rgba(239,233,218,.16);min-height:44px}
 .ev:first-child{border-top:0}
-.ev:hover .et{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+@media (hover:hover){.ev:hover{background:rgba(239,233,218,.04)}}
 .ev .ed{display:block;font-family:var(--sans);font-size:12.5px;color:rgba(239,233,218,.72)}
 .ev .et{display:block;font-size:18px;line-height:1.25}
 .ev .ex{display:block;font-family:var(--sans);font-size:13.5px;color:rgba(239,233,218,.72);line-height:1.5;margin-top:3px}
@@ -170,6 +177,7 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
   </svg>
   </div>
   <svg id="hz" aria-hidden="true"></svg>
+  <div id="hz-label" aria-hidden="true">Horizon</div>
 
   <header>
     <button class="season-btn ib" style="--d:0ms" id="season" aria-haspopup="dialog" aria-controls="sheet"></button>
@@ -212,7 +220,7 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
     <button class="close" id="sh-close"><span data-ic="close"></span>Close</button>
   </div>
   <div class="row" id="sh-row"></div>
-  <div class="mhead"><h3 class="mname" id="sh-name"></h3><button class="go" id="sh-go">Show this moon</button></div>
+  <div class="mhead"><h3 class="mname" id="sh-name"></h3><button class="go" id="sh-go">Jump to moon</button></div>
   <p class="when" id="sh-when"></p>
   <p class="meaning" id="sh-meaning"></p>
   <p class="aka" id="sh-aka"></p>
@@ -560,7 +568,7 @@ function bestTime(from) {
 const NAMES = ['New Moon', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous', 'Full Moon', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent'];
 
 /* Elements */
-const sky = document.getElementById('sky'), hz = document.getElementById('hz');
+const sky = document.getElementById('sky'), hz = document.getElementById('hz'), hzLabel = document.getElementById('hz-label');
 const litPath = document.getElementById('lit'), darkside = document.getElementById('darkside'), rim = document.getElementById('rim');
 const elPhase = document.getElementById('phase'), elPc = document.getElementById('lit-pc');
 const elDate = document.getElementById('date'), elSub = document.getElementById('sub');
@@ -722,6 +730,7 @@ function drawHorizon() {
   /* Horizon belongs to today only: fades out as you move a day away */
   const op = Math.max(0, 1 - Math.abs(offset));
   hz.style.opacity = op.toFixed(3);
+  hzLabel.style.opacity = op.toFixed(3);
   if (!W || !H || op === 0) return;
   /* The line crosses the moon's disc only while it is rising or setting (within a quarter of a degree, the moon's real size).
      Otherwise it sits clear of the moon: below it when the moon is up, above it when the moon is down, moving towards
@@ -733,12 +742,11 @@ function drawHorizon() {
   const room = Math.max(0, up ? bottom - (cy + r) : (cy - r) - top);
   const d = a <= edge ? r * a / edge : r + room * Math.min(1, (a - edge) / (90 - edge));
   const y = up ? cy + d : cy - d;
-  /* A soft dark line in the boxes' night blue, with a small "HORIZON" label on a matching pill at the left */
-  hz.innerHTML = `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#060D1F" stroke-width="2"/>`
-    + `<g><rect fill="#060D1F" rx="9" ry="9" height="18"/><text x="${20 + 10}" y="${y}" dy=".35em" fill="rgba(239,233,218,.85)" font-family="Jost, system-ui, sans-serif" font-size="10" font-weight="500" letter-spacing="1.4">HORIZON</text></g>`;
-  const tx = hz.querySelector('text'), w = tx.getComputedTextLength ? tx.getComputedTextLength() : 56;
-  const rc = hz.querySelector('rect');
-  rc.setAttribute('x', 20); rc.setAttribute('y', y - 9); rc.setAttribute('width', w + 20);
+  /* A soft dark line in the boxes' night blue, with a small "HORIZON" label on a matching pill at the left.
+     The label is ordinary text rather than SVG, so the pill sizes itself to the real font. */
+  hz.innerHTML = `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#060D1F" stroke-width="2"/>`;
+  hzLabel.style.top = y + 'px'; /* the label shares the line's container, which fills the sky */
+  hzLabel.style.opacity = op.toFixed(3);
 }
 
 /* Snap animation */
