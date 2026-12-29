@@ -264,6 +264,10 @@ const PLACE_NAMES = true; /* false switches off place-name lookups (OpenStreetMa
 try { const s = JSON.parse(localStorage.getItem(LOC_KEY)); if (s && isFinite(s.lat) && isFinite(s.lng)) { LAT = s.lat; LNG = s.lng; PLACE = s.place || 'Here'; } } catch (err) {}
 
 /* Moon maths, ported from SunCalc (c) Vladimir Agafonkin, BSD licence */
+/* With no connection (flight mode), don't even try the network: on iPhone each attempt can bring up the system's
+   "Turn Off Airplane Mode" alert. Every caller already falls back to its saved copy when a fetch fails. */
+const netFetch = window.fetch.bind(window);
+window.fetch = (...args) => navigator.onLine === false ? Promise.reject(new TypeError('offline')) : netFetch(...args);
 const PI = Math.PI, sin = Math.sin, cos = Math.cos, tan = Math.tan, asin = Math.asin, atan = Math.atan2, acos = Math.acos, rad = PI / 180;
 const dayMs = 864e5, J1970 = 2440588, J2000 = 2451545, e = rad * 23.4397;
 const toDays = d => d.valueOf() / dayMs - 0.5 + J1970 - J2000;
@@ -957,12 +961,17 @@ function satelliteItems() {
       await loadSatJs();
       const at = compass => COMPASS8[Math.round(compass / 45) % 8];
       let first = true;
-      html = findPasses(tles, new Date(), 7).map(p => {
+      const passes = findPasses(tles, new Date(), 7);
+      html = passes.map(p => {
         const mins = Math.max(1, Math.round((p.end - p.start) / 60000));
         const date = p.start.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + fmtTime(p.start) + ' to ' + fmtTime(p.end);
         const h = item(p.start, date, `${p.name}, ${mins} min, up to ${Math.round(p.max)}°`, `Appears in the ${at(p.startAz)}, highest in the ${at(p.maxAz)}, disappears in the ${at(p.endAz)}.`, first);
         first = false; return h;
       }).join('') || '<p class="intro">No visible passes in the next 7 days. They come in runs of a week or two, a few weeks apart.</p>';
+      /* Say so when one station has no passes this week, so its absence isn't a puzzle */
+      const missing = passes.length ? SATS.filter(sat => !passes.some(p => p.name === sat.name)).map(sat => sat.name) : [];
+      const why = { Tiangong: ' Its orbit keeps it further south than the ISS, so from the UK it only ever passes low in the southern sky, and visible passes are rarer.', ISS: ' Its visible passes come in runs of a week or two, a few weeks apart.' };
+      if (missing.length) html += missing.map(n => `<p class="origin" style="margin-top:14px">No visible ${n} passes in the next 7 days.${why[n] || ''}</p>`).join('');
       passCache = { key, html };
     } catch (err) {
       html = '<p class="intro">Couldn\'t get the latest orbit data just now, so passes can\'t be worked out. Try again later.</p>';
@@ -1191,7 +1200,7 @@ function renderTides() {
     tdEl('td-far').hidden = true;
     msg.classList.toggle('tl', !tideFail);
     if (!tideFail && msg.querySelector('.tload')) { if (!tlRaf || !msg.querySelector('.tload').isConnected) startTideLoader(); return; } /* already waving */
-    msg.innerHTML = tideFail ? 'Tide readings aren’t available right now. Try again in a little while.'
+    msg.innerHTML = tideFail ? (navigator.onLine === false ? 'No connection. Tide readings will load when you’re back online.' : 'Tide readings aren’t available right now. Try again in a little while.')
       : `${tideLoaderSvg()}<span>Fetching the last 30 days of readings from the nearest tide gauge. The first time can take a few seconds.</span>`;
     if (!tideFail) startTideLoader();
     return;
@@ -1396,6 +1405,7 @@ refreshCloud();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !/claude\.ai|claudeusercontent/.test(location.hostname)) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
+addEventListener('online', () => { refreshCloud(); refreshTides(); });
 render();
 playIntro();
 /* Fetch tide readings quietly after opening, so the Tide events panel is ready when it's tapped */
