@@ -253,6 +253,7 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
   <p class="intro" id="es-intro"></p>
   <div id="es-warn"></div>
   <div class="evs" id="es-list"></div>
+  <div id="es-note"></div>
   <p class="origin" id="es-foot"></p>
   <p class="origin credits">Place names <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>. <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>.</p>
 </section>
@@ -864,7 +865,7 @@ shGo.addEventListener('click', () => {
 /* Eclipses, meteors and planets panels */
 const esheet = document.getElementById('esheet'), esTitle = document.getElementById('es-title');
 const esIntro = document.getElementById('es-intro'), esWarn = document.getElementById('es-warn');
-const esList = document.getElementById('es-list'), esFoot = document.getElementById('es-foot');
+const esList = document.getElementById('es-list'), esFoot = document.getElementById('es-foot'), esNote = document.getElementById('es-note');
 const fmtLong = d => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
 const cap = w => w[0].toUpperCase() + w.slice(1);
 const item = (day, date, title, extra, isNext) =>
@@ -967,7 +968,8 @@ function satelliteItems() {
   const key = LAT.toFixed(2) + ',' + LNG.toFixed(2) + ',' + Math.floor(Date.now() / 3600e3);
   if (passCache.key === key) return passCache.html;
   if (!passJob) passJob = (async () => {
-    let html;
+    let html = '', note = '';
+    const msg = t => `<p class="warn">${t}</p>`;
     try {
       const tles = await getOrbits();
       if (!tles) throw new Error('no data');
@@ -980,27 +982,33 @@ function satelliteItems() {
         const date = p.start.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + fmtTime(p.start) + ' to ' + fmtTime(p.end);
         const h = item(p.start, date, `${p.name}, ${mins} min, up to ${Math.round(p.max)}°`, `Appears in the ${at(p.startAz)}, highest in the ${at(p.maxAz)}, disappears in the ${at(p.endAz)}.`, first);
         first = false; return h;
-      }).join('') || '<p class="intro">No visible passes in the next 7 days. They come in runs of a week or two, a few weeks apart.</p>';
+      }).join('');
+      if (!passes.length) note = msg('No visible passes in the next 7 days. They come in runs of a week or two, a few weeks apart.');
       /* Say so when one station has no passes this week, so its absence isn't a puzzle */
       const missing = passes.length ? SATS.filter(sat => !passes.some(p => p.name === sat.name)).map(sat => sat.name) : [];
       const why = { Tiangong: ' Its orbit keeps it further south than the ISS, so from the UK it only ever passes low in the southern sky, and visible passes are rarer.', ISS: ' Its visible passes come in runs of a week or two, a few weeks apart.' };
-      if (missing.length) html += missing.map(n => `<p class="origin" style="margin-top:14px">No visible ${n} passes in the next 7 days.${why[n] || ''}</p>`).join('');
-      passCache = { key, html };
+      if (missing.length) note = missing.map(n => msg(`No visible ${n} passes in the next 7 days.${why[n] || ''}`)).join('');
+      passCache = { key, html, note };
     } catch (err) {
-      html = '<p class="intro">Couldn\'t get the latest orbit data just now, so passes can\'t be worked out. Try again later.</p>';
+      note = msg('Couldn\'t get the latest orbit data just now, so passes can\'t be worked out. Try again later.');
     }
     passJob = null;
-    if (lastTab === 'satellites' && openEl === esheet) esList.innerHTML = html;
+    if (lastTab === 'satellites' && openEl === esheet) { esList.innerHTML = html; esNote.innerHTML = note; }
   })();
-  return '<p class="intro">Working out passes…</p>';
+  return '';
 }
-PANELS.satellites = { title: 'Satellites', intro: 'The International Space Station and China\'s Tiangong space station are easy to see with the naked eye: a steady point of light gliding across the sky for a few minutes, usually just after dusk or before dawn. These are their passes in the next 7 days that you can see from where you are: at least 10° up, in a dark sky, while lit by the sun.', list: satelliteItems, foot: 'Orbit data from CelesTrak. Passes are worked out here with satellite.js, so allow a minute either way. Hubble isn\'t listed: its orbit never comes far enough north to be seen from the UK.' };
+function satelliteNote() {
+  const key = LAT.toFixed(2) + ',' + LNG.toFixed(2) + ',' + Math.floor(Date.now() / 3600e3);
+  return passCache.key === key ? passCache.note : '<p class="warn">Working out passes…</p>';
+}
+PANELS.satellites = { title: 'Satellites', intro: 'The International Space Station and China\'s Tiangong space station are easy to see with the naked eye: a steady point of light gliding across the sky for a few minutes, usually just after dusk or before dawn. These are their passes in the next 7 days that you can see from where you are: at least 10° up, in a dark sky, while lit by the sun.', list: satelliteItems, note: satelliteNote, foot: 'Orbit data from CelesTrak. Passes are worked out here with satellite.js, so allow a minute either way. Hubble isn\'t listed: its orbit never comes far enough north to be seen from the UK.' };
 const esTabs = document.getElementById('es-tabs');
 function showTab(kind) {
   const P = PANELS[kind];
   esIntro.textContent = P.intro; esFoot.textContent = P.foot;
   esWarn.innerHTML = P.warn ? `<p class="warn">${esc(P.warn)}</p>` : '';
   esList.innerHTML = P.list();
+  esNote.innerHTML = P.note ? P.note() : '';
   for (const t of esTabs.children) t.setAttribute('aria-selected', String(t.dataset.panel === kind));
   esheet.scrollTop = 0;
 }
