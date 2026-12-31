@@ -226,6 +226,7 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
     </div>
   </div>
   <div class="dock ib" style="--d:460ms">
+    <button class="skybtn" id="findbtn"><span data-ic="compass"></span><span class="lb">Moon finder</span></button>
     <button class="skybtn" id="skybtn" aria-haspopup="dialog" aria-controls="esheet"><span data-ic="sky"></span><span class="lb">Sky events</span></button>
     <button class="skybtn" id="tidebtn" aria-haspopup="dialog" aria-controls="tsheet"><span data-ic="tide"></span><span class="lb">Tide events</span></button>
   </div>
@@ -666,15 +667,13 @@ function render() {
     elD.textContent = e.time ? day(e.time) : '';
   });
 
-  const subState = dayIndex === 0 ? 'find' : 'back';
+  const subState = dayIndex === 0 ? 'today' : 'back';
   if (elSub.dataset.state !== subState) {
     elSub.dataset.state = subState;
-    elSub.innerHTML = subState === 'find'
-      ? '<div class="box c"><button class="today" id="find">' + ic('compass') + 'Where is the moon?</button></div>'
+    elSub.innerHTML = subState === 'today' ? ''
       : '<div class="box c"><button class="today" id="today">' + ic('calendar') + 'Back to today</button></div>';
     const b = elSub.querySelector('button');
-    b.addEventListener('pointerdown', ev => ev.stopPropagation());
-    b.addEventListener('click', subState === 'find' ? startFinder : () => animateTo(0));
+    if (b) { b.addEventListener('pointerdown', ev => ev.stopPropagation()); b.addEventListener('click', () => animateTo(0)); }
   }
 
   horizonAlt = pos.altitude / rad;
@@ -707,8 +706,8 @@ function drawNow(pos) {
     : cb !== null ? `Cloud cover ${Math.round(c)}% now, ${Math.round(cb)}% at ${fmtTime(b.dark.t)}, ${look(cb)}`
     : `Cloud cover ${Math.round(c)}%, ${horizonAlt < 0 ? 'moon is below the horizon' : 'moon ' + look(c)}`;
   elBestRow.hidden = finding && b.dark && Math.abs(b.dark.t - Date.now()) < 45 * 60000;
-  elBest.textContent = b.dark ? `Best time to look: ${fmtTime(b.dark.t)}, ${Math.round(b.dark.alt)}° up in the ${dirOf(b.dark)}`
-    : b.day ? `Up in daylight only: highest at ${fmtTime(b.day.t)} in the ${dirOf(b.day)}` : 'Not well placed in the next 24 hours';
+  elBest.textContent = b.dark ? `Best time to look: ${atWhen(b.dark.t)}, ${Math.round(b.dark.alt)}° up in the ${dirOf(b.dark)}`
+    : b.day ? `Up in daylight only: highest at ${atWhen(b.day.t)} in the ${dirOf(b.day)}` : 'Not well placed in the next 24 hours';
   btnCompass.hidden = true; /* the mode turns the compass on by itself */
   drawDir();
 }
@@ -737,15 +736,14 @@ function drawDir() {
   const turn = `Turn ${rel < 0 ? 'left' : 'right'} ${Math.round(Math.abs(rel))}°`;
   const alt = Math.round(horizonAlt), fists = Math.round(alt / 10);
   const height = alt < 7 ? `${alt}°, just above the horizon` : `${alt}° up, about ${FISTS[Math.min(fists, 9)]} above the horizon`;
-  const sameDay = rise && rise.time.toDateString() === new Date().toDateString();
-  const riseDay = rise ? (sameDay ? 'Later today' : rise.time.toLocaleDateString('en-GB', { weekday: 'long' })) : '';
+
   if (up) {
     elCmpT.textContent = ahead ? 'Straight ahead' : turn;
     cmpH.textContent = ahead ? height[0].toUpperCase() + height.slice(1) : `Then look ${height}`;
     elCmpT.classList.toggle('found', ahead);
   } else if (rise) {
     elCmpT.textContent = ahead ? `Rises here at ${fmtTime(rise.time)}` : turn;
-    cmpH.textContent = ahead ? `${riseDay}, on the horizon to the ${COMPASS8[Math.round(rise.bearing / 45) % 8]}` : `To face where it rises, at ${fmtTime(rise.time)}${sameDay ? '' : ' ' + riseDay}`;
+    cmpH.textContent = ahead ? `${whenWord(rise.time)[0].toUpperCase() + whenWord(rise.time).slice(1)}, low on the horizon to the ${COMPASS8[Math.round(rise.bearing / 45) % 8]}` : `To face where it rises, at ${atWhen(rise.time)}`;
   } else {
     elCmpT.textContent = ahead ? 'This way' : turn;
     cmpH.textContent = 'Below the horizon for now';
@@ -754,6 +752,16 @@ function drawDir() {
 }
 const FISTS = ['less than a fist', 'one fist', 'two fists', 'three fists', 'four fists', 'five fists', 'six fists', 'seven fists', 'eight fists', 'nine fists'];
 let sawAhead = false;
+/* "today", "tonight" (after midnight, before dawn), "tomorrow", or the weekday: so a time is never read as past */
+function whenWord(t) {
+  const now = new Date(), d0 = new Date(now); d0.setHours(0, 0, 0, 0);
+  const days = Math.floor((new Date(t).setHours(0, 0, 0, 0) - d0) / dayMs);
+  if (days <= 0) return 'today';
+  if (days === 1 && t.getHours() < 5 && now.getHours() >= 12) return 'tonight';
+  if (days === 1) return 'tomorrow';
+  return 'on ' + t.toLocaleDateString('en-GB', { weekday: 'long' });
+}
+const atWhen = t => fmtTime(t) + ' ' + whenWord(t);
 /* Where the moon will next come up, worked out once a minute */
 let riseCache = { key: '', v: null };
 function nextRise() {
@@ -792,6 +800,7 @@ async function keepAwake() {
 document.addEventListener('visibilitychange', () => { if (finding && document.visibilityState === 'visible') keepAwake(); });
 function startFinder() {
   if (finding) return;
+  if (Math.round(offset) !== 0) { animateTo(0); setTimeout(startFinder, 480); return; }
   finding = true; sawAhead = false;
   if (Math.round(offset) !== 0) { offset = 0; }
   document.body.classList.add('finding');
@@ -808,8 +817,10 @@ function stopFinder() {
   try { if (wakeLock) wakeLock.release(); } catch (err) {}
   wakeLock = null;
   render();
-  const f = document.getElementById('find'); if (f) f.focus();
+  document.getElementById('findbtn').focus();
 }
+document.getElementById('findbtn').addEventListener('pointerdown', ev => ev.stopPropagation());
+document.getElementById('findbtn').addEventListener('click', startFinder);
 document.getElementById('find-close').addEventListener('pointerdown', ev => ev.stopPropagation());
 document.getElementById('find-close').addEventListener('click', stopFinder);
 btnCompass.addEventListener('pointerdown', ev => ev.stopPropagation());
