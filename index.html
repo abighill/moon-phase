@@ -153,6 +153,23 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
 .ib{transition:opacity 520ms ease-out,transform 620ms cubic-bezier(.2,.7,.2,1);transition-delay:var(--d,0ms)}
 .intro-ui .ib{opacity:0;transform:translateY(8px)}
 .intro-skip .stage,.intro-skip .ib{transition:none}
+/* Find the moon: a mode for standing outside with the phone. The day's details make way for where the moon is,
+   when to look and the compass; swiping is paused and the screen is kept awake until CLOSE. */
+#now-today{display:none}
+.finding #now-today{display:flex}
+.finding .date,.finding .times,.finding .dock,.finding .nav,.finding #sub{display:none}
+.finding #now-today{background:rgba(239,233,218,.08);pointer-events:auto;padding:14px 16px 12px;width:min(100%,420px)}
+#now-loc-row{display:none}
+#now-today [hidden]{display:none}
+.find-end{align-self:stretch;display:flex!important;justify-content:center;margin-top:10px}
+.find-end .close{min-height:40px}
+#cmp-tip{font-family:var(--sans);font-size:12px;color:var(--dim);text-align:center;margin-top:4px}
+#cmp-tip:empty{display:none}
+.finding #now-cmp{order:-1;display:flex;flex-direction:column;align-items:center;gap:2px;align-self:stretch;margin:0 0 8px;padding:2px 0 10px;border-bottom:1px solid rgba(239,233,218,.12)}
+.finding #cmp-t{font-family:"Cormorant Garamond",Georgia,serif;font-size:28px;line-height:1.15;color:var(--ink);text-align:center}
+.finding #cmp-t.found{color:#fff;text-shadow:0 0 18px rgba(239,233,218,.55)}
+#cmp-h{font-family:var(--sans);font-size:12.5px;line-height:1.4;color:rgba(239,233,218,.72);text-align:center;max-width:30em}
+#cmp-h:empty{display:none}
 @media(max-width:600px){.nav{display:none}}
 .fade{animation:fadein .3s ease-out}
 @keyframes fadein{from{opacity:.25}}
@@ -199,10 +216,11 @@ button:focus-visible{outline:1px solid var(--dim);outline-offset:4px;border-radi
     </div>
     <div class="now ib" style="--d:360ms">
       <div class="box" id="now-today">
-        <div><span data-ic="pin"></span><span id="now-loc"></span></div>
-        <div><span data-ic="clock"></span><span id="now-best"></span></div>
+        <div id="now-loc-row"><span data-ic="pin"></span><span id="now-loc"></span></div>
+        <div id="now-best-row"><span data-ic="clock"></span><span id="now-best"></span></div>
         <div><span data-ic="cloud"></span><span id="now-wx"></span></div>
-        <div id="now-cmp"><button class="compass" id="compass" hidden><span data-ic="compass"></span>Use compass</button><span id="cmp-t"></span></div>
+        <div id="now-cmp"><button class="compass" id="compass" hidden><span data-ic="compass"></span>Use compass</button><span id="cmp-t"></span><span id="cmp-h"></span><span id="cmp-tip"></span></div>
+        <div class="find-end"><button class="close" id="find-close"><span data-ic="close"></span>Close</button></div>
       </div>
       <div id="sub"></div>
     </div>
@@ -579,7 +597,7 @@ const elRiseK = document.getElementById('rise-k'), elSetK = document.getElementB
 const elSeason = document.getElementById('season'), btnCompass = document.getElementById('compass');
 const dirL = document.getElementById('dir-l'), dirR = document.getElementById('dir-r');
 const dirLn = document.getElementById('dir-l-n'), dirRn = document.getElementById('dir-r-n');
-let seasonFor = null, moonBearing = 0, heading = null, compassOn = false, ahead = false;
+let seasonFor = null, moonBearing = 0, heading = null, compassOn = false, ahead = false, finding = false;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const PER_DAY = 1 / 182; /* full-width drag = 182 days */
 let timesFor = null, timesCache = null;
@@ -648,12 +666,15 @@ function render() {
     elD.textContent = e.time ? day(e.time) : '';
   });
 
-  if (dayIndex === 0) {
-    elSub.textContent = '';
-  } else {
-    elSub.innerHTML = '<div class="box c"><button class="today" id="today">' + ic('calendar') + 'Back to today</button></div>';
-    document.getElementById('today').addEventListener('pointerdown', ev => ev.stopPropagation());
-    document.getElementById('today').addEventListener('click', () => animateTo(0));
+  const subState = dayIndex === 0 ? 'find' : 'back';
+  if (elSub.dataset.state !== subState) {
+    elSub.dataset.state = subState;
+    elSub.innerHTML = subState === 'find'
+      ? '<div class="box c"><button class="today" id="find">' + ic('compass') + 'Where is the moon?</button></div>'
+      : '<div class="box c"><button class="today" id="today">' + ic('calendar') + 'Back to today</button></div>';
+    const b = elSub.querySelector('button');
+    b.addEventListener('pointerdown', ev => ev.stopPropagation());
+    b.addEventListener('click', subState === 'find' ? startFinder : () => animateTo(0));
   }
 
   horizonAlt = pos.altitude / rad;
@@ -665,11 +686,11 @@ function render() {
 
 /* Today's details, stacked under the moon: location, weather, compass. Fade with the horizon. */
 const elNow = document.getElementById('now-today'), elLoc = document.getElementById('now-loc');
-const elWx = document.getElementById('now-wx'), elCmpT = document.getElementById('cmp-t'), elBest = document.getElementById('now-best');
+const elWx = document.getElementById('now-wx'), elCmpT = document.getElementById('cmp-t'), elBest = document.getElementById('now-best'), cmpH = document.getElementById('cmp-h'), cmpTip = document.getElementById('cmp-tip'), elBestRow = document.getElementById('now-best-row');
 let bestCache = { key: '', v: null };
 function drawNow(pos) {
   const op = Math.max(0, 1 - Math.abs(offset));
-  elNow.hidden = op === 0 || Math.round(offset) !== 0;
+  elNow.hidden = !finding || op === 0 || Math.round(offset) !== 0;
   elNow.style.opacity = op.toFixed(3);
   if (op === 0) { drawDir(); return; }
   const a = Math.round(horizonAlt), dir = COMPASS8[Math.round(moonBearing / 45) % 8];
@@ -685,9 +706,10 @@ function drawNow(pos) {
   elWx.textContent = c === null ? 'Cloud cover not available right now'
     : cb !== null ? `Cloud cover ${Math.round(c)}% now, ${Math.round(cb)}% at ${fmtTime(b.dark.t)}, ${look(cb)}`
     : `Cloud cover ${Math.round(c)}%, ${horizonAlt < 0 ? 'moon is below the horizon' : 'moon ' + look(c)}`;
+  elBestRow.hidden = finding && b.dark && Math.abs(b.dark.t - Date.now()) < 45 * 60000;
   elBest.textContent = b.dark ? `Best time to look: ${fmtTime(b.dark.t)}, ${Math.round(b.dark.alt)}° up in the ${dirOf(b.dark)}`
     : b.day ? `Up in daylight only: highest at ${fmtTime(b.day.t)} in the ${dirOf(b.day)}` : 'Not well placed in the next 24 hours';
-  btnCompass.hidden = !('DeviceOrientationEvent' in window) || (compassOn && heading !== null);
+  btnCompass.hidden = true; /* the mode turns the compass on by itself */
   drawDir();
 }
 
@@ -695,13 +717,52 @@ function drawNow(pos) {
 function drawDir() {
   const op = Math.max(0, 1 - Math.abs(offset));
   ahead = false;
-  if (!compassOn || heading === null || op === 0) { dirL.hidden = dirR.hidden = true; if (!compassOn) elCmpT.textContent = ''; return; }
-  const rel = ((moonBearing - heading + 540) % 360) - 180; /* negative: turn left */
+  elCmpT.classList.remove('found');
+  if (!finding || !compassOn || heading === null || op === 0) {
+    dirL.hidden = dirR.hidden = true;
+    if (finding && compassOn && heading === null) return; /* still says "Finding compass…" */
+    if (!finding) { elCmpT.textContent = ''; cmpH.textContent = ''; cmpTip.textContent = ''; }
+    return;
+  }
+  const up = horizonAlt >= 0, rise = up ? null : nextRise();
+  const target = up || !rise ? moonBearing : rise.bearing;
+  const rel = ((target - heading + 540) % 360) - 180; /* negative: turn left */
   ahead = Math.abs(rel) <= 10;
   dirL.hidden = ahead || rel > 0; dirR.hidden = ahead || rel < 0;
   dirLn.textContent = dirRn.textContent = Math.round(Math.abs(rel)) + '°';
   dirL.style.opacity = dirR.style.opacity = op.toFixed(3);
-  elCmpT.textContent = ahead ? 'The moon is in front of you' : `Turn ${rel < 0 ? 'left' : 'right'} ${Math.round(Math.abs(rel))}°`;
+  /* One short instruction in large type; one line of detail under it, never repeating it. Height is given in
+     fists held at arm's length (about 10° each), which is how you'd judge it outside. */
+  if (ahead) sawAhead = true;
+  const turn = `Turn ${rel < 0 ? 'left' : 'right'} ${Math.round(Math.abs(rel))}°`;
+  const alt = Math.round(horizonAlt), fists = Math.round(alt / 10);
+  const height = alt < 7 ? `${alt}°, just above the horizon` : `${alt}° up, about ${FISTS[Math.min(fists, 9)]} above the horizon`;
+  const sameDay = rise && rise.time.toDateString() === new Date().toDateString();
+  const riseDay = rise ? (sameDay ? 'Later today' : rise.time.toLocaleDateString('en-GB', { weekday: 'long' })) : '';
+  if (up) {
+    elCmpT.textContent = ahead ? 'Straight ahead' : turn;
+    cmpH.textContent = ahead ? height[0].toUpperCase() + height.slice(1) : `Then look ${height}`;
+    elCmpT.classList.toggle('found', ahead);
+  } else if (rise) {
+    elCmpT.textContent = ahead ? `Rises here at ${fmtTime(rise.time)}` : turn;
+    cmpH.textContent = ahead ? `${riseDay}, on the horizon to the ${COMPASS8[Math.round(rise.bearing / 45) % 8]}` : `To face where it rises, at ${fmtTime(rise.time)}${sameDay ? '' : ' ' + riseDay}`;
+  } else {
+    elCmpT.textContent = ahead ? 'This way' : turn;
+    cmpH.textContent = 'Below the horizon for now';
+  }
+  cmpTip.textContent = sawAhead ? '' : 'Hold the phone flat, top edge pointing ahead';
+}
+const FISTS = ['less than a fist', 'one fist', 'two fists', 'three fists', 'four fists', 'five fists', 'six fists', 'seven fists', 'eight fists', 'nine fists'];
+let sawAhead = false;
+/* Where the moon will next come up, worked out once a minute */
+let riseCache = { key: '', v: null };
+function nextRise() {
+  const now = new Date(), key = fmtTime(now) + LAT + LNG;
+  if (riseCache.key !== key) {
+    const e = horizonEvents(now, LAT, LNG).find(x => x.type === 'rise' && x.time > now);
+    riseCache = { key, v: e ? { time: e.time, bearing: moonPosition(e.time, LAT, LNG).bearing } : null };
+  }
+  return riseCache.v;
 }
 function onOrientation(ev) {
   let h = null;
@@ -719,10 +780,38 @@ async function enableCompass() {
     }
     addEventListener('deviceorientationabsolute', onOrientation);
     addEventListener('deviceorientation', onOrientation);
-    compassOn = true; btnCompass.hidden = true; elCmpT.textContent = 'Finding compass…';
+    compassOn = true; btnCompass.hidden = true; if (heading === null) elCmpT.textContent = 'Finding compass…';
     setTimeout(() => { if (heading === null) elCmpT.textContent = 'Compass not available here'; }, 2000);
   } catch (err) { btnCompass.hidden = true; elCmpT.textContent = 'Compass not available here'; }
 }
+/* Find the moon mode */
+let wakeLock = null;
+async function keepAwake() {
+  try { if (finding && navigator.wakeLock && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); } catch (err) {}
+}
+document.addEventListener('visibilitychange', () => { if (finding && document.visibilityState === 'visible') keepAwake(); });
+function startFinder() {
+  if (finding) return;
+  finding = true; sawAhead = false;
+  if (Math.round(offset) !== 0) { offset = 0; }
+  document.body.classList.add('finding');
+  if ('DeviceOrientationEvent' in window) { if (!compassOn) enableCompass(); }
+  else elCmpT.textContent = 'This device has no compass';
+  keepAwake();
+  render();
+  document.getElementById('find-close').focus();
+}
+function stopFinder() {
+  if (!finding) return;
+  finding = false;
+  document.body.classList.remove('finding');
+  try { if (wakeLock) wakeLock.release(); } catch (err) {}
+  wakeLock = null;
+  render();
+  const f = document.getElementById('find'); if (f) f.focus();
+}
+document.getElementById('find-close').addEventListener('pointerdown', ev => ev.stopPropagation());
+document.getElementById('find-close').addEventListener('click', stopFinder);
 btnCompass.addEventListener('pointerdown', ev => ev.stopPropagation());
 btnCompass.addEventListener('click', enableCompass);
 
@@ -738,7 +827,9 @@ function drawHorizon() {
      the top or bottom of the screen as the altitude grows. Above the moon it stops short of the names at the top. */
   const box = hz.getBoundingClientRect(), mb = document.querySelector('.stage').getBoundingClientRect();
   const cy = mb.top - box.top + mb.height / 2, r = mb.width * moonR / 220;
-  const top = document.querySelector('header').getBoundingClientRect().bottom - box.top + 10, bottom = H - 36;
+  const top = document.querySelector('header').getBoundingClientRect().bottom - box.top + 10;
+  /* While finding, the line stays between the moon and the details box, so it's always in view */
+  const bottom = finding && !elNow.hidden ? elNow.getBoundingClientRect().top - box.top - 12 : H - 36;
   const a = Math.abs(horizonAlt), up = horizonAlt >= 0, edge = 0.25;
   const room = Math.max(0, up ? bottom - (cy + r) : (cy - r) - top);
   const d = a <= edge ? r * a / edge : r + room * Math.min(1, (a - edge) / (90 - edge));
@@ -748,6 +839,12 @@ function drawHorizon() {
   hz.innerHTML = `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#060D1F" stroke-width="2"/>`;
   hzLabel.style.top = y + 'px'; /* the label shares the line's container, which fills the sky */
   hzLabel.style.opacity = op.toFixed(3);
+  /* In Find the moon, the details box can sit across the line: then the line and its label step aside */
+  if (finding && !elNow.hidden) {
+    const bx = elNow.getBoundingClientRect(), k = sky.getBoundingClientRect();
+    const hide = y > bx.top - k.top - 14 && y < bx.bottom - k.top + 14;
+    hz.style.opacity = hzLabel.style.opacity = hide ? '0' : op.toFixed(3);
+  }
 }
 
 /* Snap animation */
@@ -1293,6 +1390,7 @@ function openTides() {
 const STEP_PX = 56;
 let dragging = false, x0 = 0, off0 = 0, t0 = 0;
 sky.addEventListener('pointerdown', ev => {
+  if (finding) return; /* the mode is about now: days stay put */
   dragging = true; x0 = ev.clientX; off0 = Math.round(offset); t0 = performance.now();
   cancelAnimationFrame(anim); sky.setPointerCapture(ev.pointerId); sky.classList.add('drag');
 });
@@ -1316,6 +1414,7 @@ sky.addEventListener('pointercancel', end);
 let wheelTimer = 0;
 sky.addEventListener('wheel', ev => {
   ev.preventDefault();
+  if (finding) return;
   const d = Math.abs(ev.deltaX) > Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY;
   cancelAnimationFrame(anim);
   offset += d / (sky.clientWidth * PER_DAY);
@@ -1332,6 +1431,7 @@ for (const [id, dir] of [['prev', -1], ['next', 1]]) {
 }
 addEventListener('keydown', ev => {
   if (sheetOpen) { if (ev.key === 'Escape') closeSheet(); return; }
+  if (finding) { if (ev.key === 'Escape') stopFinder(); return; }
   if (ev.key === 'ArrowLeft') animateTo(Math.round(offset) - 1);
   if (ev.key === 'ArrowRight') animateTo(Math.round(offset) + 1);
 });
